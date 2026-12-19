@@ -1,0 +1,493 @@
+@import "tailwindcss";
+
+/* Theme is driven by `data-theme` on <html>, set before paint by the boot
+   script. Dark is the default; light is opt-in. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *):not(:where([data-theme="light"], [data-theme="light"] *)));
+
+/* Phones in landscape: too short for a fixed, full-height screen layout. */
+@custom-variant short {
+  @media (max-height: 520px) {
+    @slot;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Design tokens
+   Night navy surfaces, warm sand as the single accent, Gulf teal reserved for
+   "live / available" signals. See docs/DESIGN_SYSTEM.md.
+--------------------------------------------------------------------------- */
+:root {
+  /* Brand constants: identical in both themes (splash, icon, auth artwork). */
+  --brand-night: #060a13;
+  --brand-night-raised: #0d1422;
+  --brand-sand: #d9b36c;
+  --brand-sand-bright: #ebcb8b;
+  --brand-ivory: #f3eee4;
+  --brand-mist: #8e99ae;
+  --brand-teal: #3fb8af;
+
+  /* Map, drawn over satellite imagery and always light (ADR-013). Read by
+     src/features/map/lib/map-palette.ts. Not themed on purpose. */
+  --map-land: #e9e3d6;
+  --map-water: #a9c8cf;
+  --map-road: #ffffff;
+  --map-road-major: #f4d797;
+  --map-building: #f1ede4;
+  --map-label: #ffffff;
+  --map-label-strong: #ffffff;
+  --map-halo: #0b1220;
+  --map-highlight: #f2c66d;
+
+  /* Height of the bottom tab bar, without the home-indicator inset. */
+  --tabbar-height: 4rem;
+}
+
+/* Light theme. Also applies to any subtree pinned with data-theme="light"
+   inside the dark theme (the Map tab). */
+:root,
+[data-theme="light"] {
+  --background: #faf7f1;
+  --foreground: #0b1220;
+  --surface: #ffffff;
+  --surface-raised: #f1ebdf;
+  --muted-foreground: #566072;
+  --border: #e2dac9;
+  /* Control outlines hold 3:1 against the surfaces they sit on. */
+  --input: #978e7a;
+  --primary: #7d5f27;
+  --primary-hover: #6b5120;
+  --primary-foreground: #fffaf0;
+  --signal: #17786f;
+  --destructive: #b3261e;
+  --ring: #7d5f27;
+  /* Glass (ADR-015, ADR-016), laid over Glassy UI's frost. Bars and controls
+     are clear glass, as in Glassy's own demo: its light-theme veil. Sheets and
+     toasts are denser slabs that keep text at 4.5:1 over a pure white or black
+     backdrop (scripts/glass-contrast.mjs). */
+  --glass-tint: rgb(255 255 255 / 0.15);
+  --glass-backdrop-brightness: 1.06;
+  /* Light glass on a pale page needs a faint slate well under a switch. */
+  --glass-well: rgb(100 108 140 / 0.12);
+  --glass-sheet-tint: color-mix(in oklab, var(--surface) 87%, transparent);
+  --glass-sheet-brightness: 1;
+  --glass-overlay-tint: color-mix(in oklab, var(--surface) 87%, transparent);
+  --glass-overlay-brightness: 1.06;
+  --glass-scrim: rgb(0 0 0 / 0.16);
+  /* The prominent button is bronze glass: the filter turns whatever lies
+     behind it into bronze dark enough for light text (4.5:1 or more). */
+  --glass-prominent-tint: grayscale(1) contrast(0.2) brightness(0.4) sepia(1) saturate(2.5)
+    brightness(1.32);
+  --glass-prominent-glow: 235 203 139;
+  --glass-prominent-shade: 40 28 6;
+  color-scheme: light;
+}
+
+/* `data-tabbar` is set on <html> while the tab bar is on screen. Overlays
+   anchored to the bottom edge (the update prompt) sit above it on phones. */
+@media (max-width: 63.999rem) {
+  html[data-tabbar] {
+    --overlay-bottom: calc(var(--tabbar-height) + max(env(safe-area-inset-bottom), 0.5rem));
+  }
+}
+
+[data-theme="dark"] {
+  --background: #060a13;
+  --foreground: #f3eee4;
+  --surface: #0d1422;
+  --surface-raised: #141d2f;
+  --muted-foreground: #8e99ae;
+  --border: #1f2a40;
+  --input: #52638a;
+  --primary: #d9b36c;
+  --primary-hover: #ebcb8b;
+  --primary-foreground: #14100a;
+  --signal: #3fb8af;
+  --destructive: #ff9585;
+  --ring: #ebcb8b;
+  /* Clear glass: Glassy's dark veil, nothing dimmed. */
+  --glass-tint: rgb(255 255 255 / 0.02);
+  --glass-backdrop-brightness: 1;
+  --glass-well: rgb(255 255 255 / 0.04);
+  /* Slabs: the page shows through, dimmed so muted text holds over white. */
+  --glass-sheet-tint: color-mix(in oklab, var(--background) 30%, transparent);
+  --glass-sheet-brightness: 0.16;
+  --glass-overlay-tint: color-mix(in oklab, var(--surface) 78%, transparent);
+  --glass-overlay-brightness: 0.4;
+  --glass-scrim: rgb(0 0 0 / 0.45);
+  /* Sand glass, light enough for dark text (7:1 or more) over any backdrop. */
+  --glass-prominent-tint: grayscale(1) contrast(0.2) brightness(1.2) sepia(1) saturate(1.75)
+    brightness(1.2);
+  --glass-prominent-glow: 255 228 170;
+  --glass-prominent-shade: 58 40 8;
+  color-scheme: dark;
+}
+
+/* Increased contrast: glass turns nearly solid, as the system's own does. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="light"] {
+    --glass-tint: color-mix(in oklab, var(--surface) 95%, transparent);
+    --glass-well: var(--glass-tint);
+    --glass-sheet-tint: var(--glass-tint);
+    --glass-overlay-tint: var(--glass-tint);
+  }
+
+  [data-theme="dark"] {
+    --glass-tint: color-mix(in oklab, var(--background) 92%, transparent);
+    --glass-backdrop-brightness: 0.22;
+    --glass-well: var(--glass-tint);
+    --glass-sheet-tint: var(--glass-tint);
+    --glass-sheet-brightness: 0.22;
+    --glass-overlay-tint: var(--glass-tint);
+    --glass-overlay-brightness: 0.22;
+  }
+}
+
+/* Glassy UI's colour tokens, mapped to ours (ADR-015). Unlayered, so they win
+   over the library's layered defaults in liquid.css. Declared wherever a theme
+   is set, so a pinned subtree (the Map tab) maps its own values. The library
+   keeps its physics: blur, rim light, lens and accessibility fallbacks. */
+:root,
+[data-theme] {
+  --lg-foreground: var(--foreground);
+  --lg-muted-foreground: var(--muted-foreground);
+  --lg-border: var(--border);
+  /* The fill glass falls back to under reduced transparency or forced colours. */
+  --lg-opaque-surface: var(--surface);
+  --lg-overlay-surface: var(--glass-overlay-tint);
+  /* Sand replaces Glassy's blue: the accent, the switch and the prominent
+     (main action) button, which is tinted glass with a solid fallback. */
+  --lg-accent: var(--primary);
+  --lg-accent-foreground: var(--primary-foreground);
+  --lg-switch-on: var(--primary);
+  --lg-prominent-fill: var(--primary);
+  --lg-prominent-tint: var(--glass-prominent-tint);
+  --lg-prominent-glow: var(--glass-prominent-glow);
+  --lg-prominent-shade: var(--glass-prominent-shade);
+  --lg-focus-ring: var(--ring);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-raised: var(--surface-raised);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-signal: var(--signal);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+
+  --color-brand-night: var(--brand-night);
+  --color-brand-night-raised: var(--brand-night-raised);
+  --color-brand-sand: var(--brand-sand);
+  --color-brand-sand-bright: var(--brand-sand-bright);
+  --color-brand-ivory: var(--brand-ivory);
+  --color-brand-mist: var(--brand-mist);
+  --color-brand-teal: var(--brand-teal);
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --animate-radar-sweep: radar-sweep 3.6s linear infinite;
+  --animate-radar-blip: radar-blip 3.6s ease-out infinite;
+  --animate-rise: rise 0.7s var(--ease-out-quart) both;
+  /* For glass: no fade, because opacity below 1 would hide the blur until the
+     fade ends (ADR-016). */
+  --animate-rise-glass: rise-glass 0.45s var(--ease-out-quart) both;
+
+  @keyframes radar-sweep {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes radar-blip {
+    0%,
+    100% {
+      opacity: 0.25;
+      transform: scale(1);
+    }
+    8% {
+      opacity: 1;
+      transform: scale(1.6);
+    }
+    40% {
+      opacity: 0.35;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes rise-glass {
+    from {
+      transform: translateY(16px) scale(0.98);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+--------------------------------------------------------------------------- */
+@layer base {
+  html {
+    height: 100%;
+    background: var(--background);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    /* Native apps don't rubber-band the whole document. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Removes the 300ms tap delay and double-tap zoom on controls. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+/* Safe-area helpers for notched devices and the home indicator. The `max()`
+   keeps a comfortable minimum on devices without insets. */
+@utility pt-safe {
+  padding-top: max(env(safe-area-inset-top), 1rem);
+}
+
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 1.25rem);
+}
+
+@utility px-safe {
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem);
+}
+
+/* Cancels `px-safe` so a horizontal rail can run to the screen edges. Pair
+   it with `px-safe` and `scroll-px-safe` on the rail itself. */
+@utility mx-safe-bleed {
+  margin-inline: calc(-1 * max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem));
+}
+
+@utility scroll-px-safe {
+  scroll-padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem);
+}
+
+@utility top-safe {
+  top: max(env(safe-area-inset-top), 0.75rem);
+}
+
+/* Bottom padding for a screen that scrolls under the fixed tab bar. */
+@utility pb-tabbar {
+  padding-bottom: calc(var(--tabbar-height) + max(env(safe-area-inset-bottom), 0.5rem) + 2rem);
+}
+
+/* The tab bar's own inset: smaller than `pb-safe`, the labels sit close. */
+@utility pb-tabbar-inset {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+/* Glass materials (ADR-015, ADR-016), applied by `GlassPlate` to a Glassy UI
+   surface: the library draws the frost on the surface's ::before, these tint
+   it. The library's reduced-transparency guard still wins (it is !important)
+   and swaps the tint for --lg-opaque-surface. */
+@utility glass-chrome {
+  --lg-glass-brightness: var(--glass-backdrop-brightness);
+  &::before {
+    background-color: var(--glass-tint);
+  }
+}
+
+/* The track under a segmented switch or the tab bar's droplet. */
+@utility glass-track {
+  --lg-glass-brightness: var(--glass-backdrop-brightness);
+  &::before {
+    background-color: var(--glass-well);
+  }
+}
+
+/* Sheets and dialogs: Glassy's slab, a thin frost (3px) that lets the page
+   show through, dimmed or lifted until text holds 4.5:1. */
+@utility glass-sheet {
+  --lg-surface-blur: 3px;
+  --lg-glass-brightness: var(--glass-sheet-brightness);
+  &::before {
+    background-color: var(--glass-sheet-tint);
+  }
+}
+
+/* Toasts: Glassy's overlay surface, a dense frost. */
+@utility glass-overlay {
+  --lg-glass-brightness: var(--glass-overlay-brightness);
+  &::before {
+    background-color: var(--glass-overlay-tint);
+  }
+}
+
+/* On photos: clear glass with a faint night veil in both themes, because the
+   photo does not change with the theme. Pair the label with `text-on-photo`. */
+@utility glass-photo {
+  --lg-glass-brightness: 0.85;
+  --lg-foreground: var(--brand-ivory);
+  --lg-opaque-surface: var(--brand-night);
+  &::before {
+    background-color: color-mix(in oklab, var(--brand-night) 12%, transparent);
+  }
+  @media (prefers-contrast: more) {
+    &::before {
+      background-color: color-mix(in oklab, var(--brand-night) 85%, transparent);
+    }
+  }
+}
+
+/* Ivory text on clear photo glass: a soft night shadow keeps it legible over
+   a bright sky without tinting the glass. */
+@utility text-on-photo {
+  text-shadow:
+    0 1px 2px rgb(6 10 19 / 0.6),
+    0 0 8px rgb(6 10 19 / 0.35);
+  & svg {
+    filter: drop-shadow(0 1px 2px rgb(6 10 19 / 0.6));
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Splash
+   Server-rendered into every page's static shell so it paints with the first
+   byte. `data-splash` on <html> is set by the boot script and SplashController.
+--------------------------------------------------------------------------- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  background: var(--brand-night);
+  color: var(--brand-ivory);
+  /* If JavaScript never runs, do not trap the visitor behind the splash. */
+  animation: splash-failsafe 0.5s ease 8s forwards;
+}
+
+html[data-splash="leaving"] .splash {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
+}
+
+html[data-splash="done"] .splash {
+  display: none;
+}
+
+@keyframes splash-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* The sweep is a conic gradient clipped to the radar disc. */
+.radar-sweep {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 250deg,
+    color-mix(in oklab, var(--brand-sand) 4%, transparent) 280deg,
+    color-mix(in oklab, var(--brand-sand) 42%, transparent) 360deg
+  );
+  mask-image: radial-gradient(circle, #000 0%, #000 69%, transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* A still radar reads better than one frozen mid-sweep. */
+  .radar-sweep {
+    animation: none !important;
+    transform: rotate(35deg);
+  }
+
+  .splash {
+    animation: splash-failsafe 0.01ms linear 8s forwards !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Map controls (MapLibre). Its stylesheet is unlayered, so these are too.
+--------------------------------------------------------------------------- */
+.maplibregl-ctrl.maplibregl-ctrl-group {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  backdrop-filter: blur(12px);
+}
+
+.maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  color: var(--muted-foreground);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+/* The bottom corners (the attribution) clear the floating tab bar: behind its
+   clear glass they would show through, and the credit must stay readable. */
+[data-map-canvas] :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
+  bottom: var(--overlay-bottom, 0px);
+}
