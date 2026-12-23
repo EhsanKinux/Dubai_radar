@@ -1,4 +1,4 @@
-import { messages } from "@/i18n";
+import { messages } from "@/shared/i18n";
 
 export function AuthDivider() {
   return (

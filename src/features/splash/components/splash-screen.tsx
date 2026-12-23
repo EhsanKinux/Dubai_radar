@@ -1,6 +1,6 @@
-import { RadarEmblem } from "@/components/brand/radar-emblem";
-import { Skyline } from "@/components/brand/skyline";
-import { messages } from "@/i18n";
+import { RadarEmblem } from "@/shared/brand/radar-emblem";
+import { Skyline } from "@/shared/brand/skyline";
+import { messages } from "@/shared/i18n";
 
 /**
  * Launch screen. Rendered on the server inside the root layout so it is part

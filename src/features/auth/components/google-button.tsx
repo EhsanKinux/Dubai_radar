@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { messages } from "@/i18n";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
+
+import type { GoogleOrigin } from "../lib/google";
 
 const copy = messages.auth.google;
 
@@ -30,22 +33,55 @@ function GoogleLogo() {
   );
 }
 
+type GoogleButtonProps = {
+  from: GoogleOrigin;
+  /**
+   * On sign-up: checks the phone field and returns the number, or `null`
+   * (the field then shows why). Google is only started with a valid number.
+   */
+  requirePhone?: () => Promise<string | null>;
+};
+
 /**
- * Google sign-in needs the backend's OAuth client, which doesn't exist yet.
- * Until then the button says so instead of failing silently.
+ * Starts Google sign-in with a POST to our own route handler, which asks the
+ * backend for the Google URL. A form, not a fetch, so the browser follows the
+ * redirects to Google and back.
  */
-export function GoogleButton() {
-  const [noticeShown, setNoticeShown] = useState(false);
+export function GoogleButton({ from, requirePhone }: GoogleButtonProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<string>();
+  const [isLeaving, setIsLeaving] = useState(false);
+
+  async function start(event: React.FormEvent<HTMLFormElement>) {
+    if (!requirePhone) {
+      setIsLeaving(true);
+      return;
+    }
+    event.preventDefault();
+    const phone = await requirePhone();
+    if (!phone) {
+      setNotice(copy.phoneFirst);
+      return;
+    }
+    setNotice(undefined);
+    if (phoneRef.current) phoneRef.current.value = phone;
+    setIsLeaving(true);
+    // `submit()` skips this handler, so it does not loop.
+    formRef.current?.submit();
+  }
 
   return (
-    <div className="grid gap-2">
-      <Button type="button" variant="secondary" onClick={() => setNoticeShown(true)}>
+    <form ref={formRef} method="post" action={routes.api.googleStart} onSubmit={start} className="grid gap-2">
+      <input type="hidden" name="from" value={from} />
+      <input ref={phoneRef} type="hidden" name="phone" defaultValue="" />
+      <Button type="submit" variant="secondary" disabled={isLeaving}>
         <GoogleLogo />
         {copy.continue}
       </Button>
       <p role="status" className="text-center text-sm text-pretty text-muted-foreground empty:hidden">
-        {noticeShown ? copy.unavailable : null}
+        {notice ?? null}
       </p>
-    </div>
+    </form>
   );
 }

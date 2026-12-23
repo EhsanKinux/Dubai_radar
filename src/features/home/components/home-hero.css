@@ -1,0 +1,166 @@
+/* ---------------------------------------------------------------------------
+   The top of Home: Dubai's skyline in the light it has at this moment
+   (docs/DECISIONS.md, ADR-035). `data-light` on <html> says which, set by the
+   boot script and kept by `DubaiClock`. The pictures come as variables
+   (`data/pictures.ts`), and only the one in use is loaded: upright for phones,
+   wide from 640 px and for phones turned sideways.
+--------------------------------------------------------------------------- */
+.home-hero {
+  /* What is written on the sky, and the glass on the water. */
+  --sky-ink: #0b1a30;
+  --sky-glass: rgb(255 255 255 / 0.42);
+  --sky-halo: rgb(255 255 255 / 0.35);
+
+  --foreground: var(--sky-ink);
+  --primary: var(--sky-ink);
+  --ring: var(--sky-ink);
+}
+
+html[data-light="night"] .home-hero {
+  --sky-ink: var(--brand-ivory);
+  --sky-glass: rgb(6 10 19 / 0.34);
+  --sky-halo: rgb(6 10 19 / 0.5);
+  --primary: var(--brand-sand-bright);
+}
+
+/* The picture's own colours from sky to water. They are there at once, and they
+   stay when the picture cannot come: a Home kept in the evening and opened in the
+   morning without a connection. */
+.home-hero-sky {
+  background: linear-gradient(#689ccb, #bccad4 55%, #a6acae 66%, #7ea4bd);
+}
+
+html[data-light="morning"] .home-hero-sky {
+  background: linear-gradient(#7da9cc, #d3cbc6 55%, #cdb592 66%, #98a4b1);
+}
+
+html[data-light="sunset"] .home-hero-sky {
+  background: linear-gradient(#a092aa, #e0ba94 55%, #b07449 66%, #b48c7d);
+}
+
+html[data-light="night"] .home-hero-sky {
+  background: linear-gradient(#0f1e4e, #335087 55%, #57525b 66%, #152751);
+}
+
+/* The picture is a little taller than its frame, so that it can lag behind. */
+.home-hero-drift {
+  position: absolute;
+  inset: -1.5rem 0 0;
+}
+
+.home-hero-picture {
+  --sky: var(--day-tall);
+  --sky-webp: var(--day-tall-webp);
+
+  width: 100%;
+  height: 100%;
+  background: var(--sky) 62% 100% / cover;
+}
+
+html[data-light="morning"] .home-hero-picture {
+  --sky: var(--morning-tall);
+  --sky-webp: var(--morning-tall-webp);
+}
+
+html[data-light="sunset"] .home-hero-picture {
+  --sky: var(--sunset-tall);
+  --sky-webp: var(--sunset-tall-webp);
+}
+
+html[data-light="night"] .home-hero-picture {
+  --sky: var(--night-tall);
+  --sky-webp: var(--night-tall-webp);
+}
+
+@media (min-width: 40rem), (min-aspect-ratio: 3/2) {
+  .home-hero-picture {
+    --sky: var(--day-wide);
+    --sky-webp: var(--day-wide-webp);
+
+    background-position: 60% 100%;
+  }
+
+  html[data-light="morning"] .home-hero-picture {
+    --sky: var(--morning-wide);
+    --sky-webp: var(--morning-wide-webp);
+  }
+
+  html[data-light="sunset"] .home-hero-picture {
+    --sky: var(--sunset-wide);
+    --sky-webp: var(--sunset-wide-webp);
+  }
+
+  html[data-light="night"] .home-hero-picture {
+    --sky: var(--night-wide);
+    --sky-webp: var(--night-wide-webp);
+  }
+}
+
+/* On low screens the city stands on the search field, so the title stays above it. */
+@media (max-height: 520px) {
+  .home-hero-picture {
+    background-position-y: 40%;
+  }
+}
+
+@supports (background-image: image-set(url("a") type("image/avif"))) {
+  .home-hero-picture {
+    background-image: image-set(var(--sky) type("image/avif"), var(--sky-webp) type("image/webp"));
+  }
+}
+
+/* A first visitor is on the way to the introduction and never sees this one. */
+html[data-gate] .home-hero-picture {
+  background-image: none;
+}
+
+/* The camera comes to rest when the splash lifts. Never from invisible: the
+   picture is the first thing to see. */
+@media (prefers-reduced-motion: no-preference) {
+  html:is([data-splash="leaving"], [data-splash="done"]) .home-hero-picture {
+    transform-origin: 68% 70%;
+    animation: home-hero-settle 2.4s var(--ease-out-quart) backwards;
+  }
+
+  /* Scrolled away, the city moves a little slower than the page. */
+  @supports (animation-timeline: scroll()) {
+    .home-hero-drift {
+      animation-name: home-hero-drift;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(root);
+      animation-range: 0 32rem;
+    }
+  }
+}
+
+@keyframes home-hero-settle {
+  from {
+    transform: scale(1.09);
+  }
+}
+
+@keyframes home-hero-drift {
+  to {
+    transform: translateY(5rem);
+  }
+}
+
+/* The search field: frosted by day, dark glass at night. */
+.home-hero-glass {
+  --lg-foreground: var(--sky-ink);
+  --lg-glass-brightness: 1;
+  --lg-opaque-surface: color-mix(in oklab, var(--sky-glass), #fff);
+}
+
+.home-hero-glass::before {
+  background-color: var(--sky-glass);
+}
+
+html[data-light="night"] .home-hero-glass {
+  --lg-opaque-surface: var(--brand-night);
+}
+
+.home-hero-time {
+  text-shadow: 0 0 10px var(--sky-halo);
+}

@@ -1,33 +1,33 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { listingsService } from "@/features/listings/services";
+import * as catalogue from "@/entities/catalogue/services/catalogue-service";
 import { MapExplorer } from "@/features/map/components/map-explorer";
 import { MapLoading } from "@/features/map/components/map-loading";
-import { placesService } from "@/features/map/services";
-import { messages } from "@/i18n";
+import { toMapAreas } from "@/features/map/lib/map-areas";
+import { messages } from "@/shared/i18n";
+import { PageEdge } from "@/shared/layout/page-edge";
 
 export const metadata: Metadata = { title: messages.map.metaTitle };
 
 /**
- * The Map tab: full screen, under the tab bar. Reference data (areas,
- * buildings, places) is read here and is part of the static shell; homes
- * load per viewport on the client, and everything that depends on the URL
- * renders inside the Suspense boundary.
+ * The Map tab: full screen, under the tab bar. The communities to go to and
+ * what there is to show stream in behind the Suspense boundary; everything the
+ * map draws comes as vector tiles, for the part on screen (ADR-025).
  */
-export default async function MapPage() {
-  const [areas, buildings, amenities] = await Promise.all([
-    listingsService.getAreas(),
-    listingsService.getBuildings(),
-    placesService.getAmenities(),
-  ]);
-
+export default function MapPage() {
   return (
     <div data-theme="light" data-lg-theme="light" className="relative h-dvh overflow-hidden bg-background">
       <h1 className="sr-only">{messages.map.metaTitle}</h1>
+      <PageEdge tone="light" />
       <Suspense fallback={<MapLoading />}>
-        <MapExplorer areas={areas} buildings={buildings} amenities={amenities} />
+        <MapData />
       </Suspense>
     </div>
   );
+}
+
+async function MapData() {
+  const [areas, summary] = await Promise.all([catalogue.getAreas(), catalogue.getMapSummary()]);
+  return <MapExplorer areas={toMapAreas(areas)} summary={summary} />;
 }

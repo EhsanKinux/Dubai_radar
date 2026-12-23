@@ -1,21 +1,23 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 
-import { Button } from "@/components/ui/button";
-import { Field, fieldDescriptionId } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { messages } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { useAuthSubmit } from "@/entities/session/hooks/use-auth-submit";
+import { signInSchema, type SignInValues } from "@/entities/session/schemas";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Field, fieldDescriptionId } from "@/shared/ui/field";
+import { FormError } from "@/shared/ui/form-error";
+import { Input } from "@/shared/ui/input";
+import { PasswordField } from "@/shared/ui/password-field";
 
 import { signInAction } from "../actions";
-import { useAuthSubmit } from "../hooks/use-auth-submit";
-import { signInSchema, type SignInValues } from "../schemas";
 import { AuthDivider } from "./auth-divider";
-import { FormError } from "./form-error";
 import { GoogleButton } from "./google-button";
-import { PasswordField } from "./password-field";
 
 const copy = messages.auth;
 
@@ -59,6 +61,13 @@ export function SignInForm({ className }: { className?: string }) {
           />
         </Field>
 
+        <Link
+          href={routes.forgotPassword}
+          className="-my-3 justify-self-end py-3 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          {copy.signIn.forgotPassword}
+        </Link>
+
         <FormError message={formError} />
 
         <Button type="submit" disabled={isPending}>
@@ -67,7 +76,7 @@ export function SignInForm({ className }: { className?: string }) {
       </form>
 
       <AuthDivider />
-      <GoogleButton />
+      <GoogleButton from="sign-in" />
     </div>
   );
 }

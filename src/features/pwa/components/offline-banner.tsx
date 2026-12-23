@@ -4,9 +4,9 @@ import { WifiOff, X } from "lucide-react";
 import { useOffline } from "next/offline";
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { GlassPlate } from "@/components/ui/glass";
-import { messages } from "@/i18n";
+import { messages } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
+import { GlassPlate } from "@/shared/ui/glass";
 
 /** How long the connection must hold before the banner goes away. */
 const reconnectSettleMs = 3000;

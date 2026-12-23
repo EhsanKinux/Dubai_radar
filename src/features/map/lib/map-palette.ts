@@ -10,6 +10,9 @@ export interface MapPalette {
   road: string;
   roadMajor: string;
   building: string;
+  sky: string;
+  haze: string;
+  sun: string;
   label: string;
   labelStrong: string;
   halo: string;
@@ -22,6 +25,13 @@ export interface MapPalette {
   accentForeground: string;
   /** Teal: places, apartment markers, "low" on ramps. */
   signal: string;
+  /** Registered prices, low to high: light to dark, and never the sand of a selection. */
+  priceLow: string;
+  priceMid: string;
+  priceHigh: string;
+  /** Buildings with the chosen view, and those we are not sure about. */
+  viewClear: string;
+  viewUnsure: string;
   background: string;
   foreground: string;
   muted: string;
@@ -32,6 +42,9 @@ const tokens: Record<keyof MapPalette, string> = {
   road: "--map-road",
   roadMajor: "--map-road-major",
   building: "--map-building",
+  sky: "--map-sky",
+  haze: "--map-haze",
+  sun: "--map-sun",
   label: "--map-label",
   labelStrong: "--map-label-strong",
   halo: "--map-halo",
@@ -40,6 +53,11 @@ const tokens: Record<keyof MapPalette, string> = {
   accentStrong: "--primary-hover",
   accentForeground: "--primary-foreground",
   signal: "--signal",
+  priceLow: "--map-price-low",
+  priceMid: "--map-price-mid",
+  priceHigh: "--map-price-high",
+  viewClear: "--map-view-clear",
+  viewUnsure: "--map-view-unsure",
   background: "--background",
   foreground: "--foreground",
   muted: "--muted-foreground",

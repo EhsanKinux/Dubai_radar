@@ -1,16 +1,19 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { storageKeys } from "@/config/storage-keys";
+import { storageKeys } from "@/shared/config/storage-keys";
 
-import type { AmenityCategory, ListingMode } from "../types";
+import type { AmenityCategory, MapMode, ViewTarget } from "../types";
 
 interface MapLayersState {
-  mode: ListingMode;
+  /** Shown only when it has data; see `modesFor`. */
+  mode: MapMode;
+  view: ViewTarget;
   buildings3d: boolean;
   communities: boolean;
   amenities: AmenityCategory[];
-  setMode: (mode: ListingMode) => void;
+  setMode: (mode: MapMode) => void;
+  setView: (view: ViewTarget) => void;
   setBuildings3d: (on: boolean) => void;
   setCommunities: (on: boolean) => void;
   toggleAmenity: (category: AmenityCategory) => void;
@@ -26,10 +29,12 @@ export const useMapLayersStore = create<MapLayersState>()(
   persist(
     (set) => ({
       mode: "homes",
+      view: "sea",
       buildings3d: true,
       communities: true,
       amenities: ["metro"],
       setMode: (mode) => set({ mode }),
+      setView: (view) => set({ view }),
       setBuildings3d: (buildings3d) => set({ buildings3d }),
       setCommunities: (communities) => set({ communities }),
       toggleAmenity: (category) =>
@@ -45,8 +50,9 @@ export const useMapLayersStore = create<MapLayersState>()(
       // localStorage) never touches storage.
       storage: createJSONStorage(() => window.localStorage),
       skipHydration: true,
-      partialize: ({ mode, buildings3d, communities, amenities }) => ({
+      partialize: ({ mode, view, buildings3d, communities, amenities }) => ({
         mode,
+        view,
         buildings3d,
         communities,
         amenities,

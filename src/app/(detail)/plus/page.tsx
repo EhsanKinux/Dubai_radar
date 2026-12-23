@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { BackButton } from "@/components/layout/back-button";
-import { routes } from "@/config/routes";
+import { AuthGate } from "@/features/auth/components/auth-gate";
 import { Plans } from "@/features/billing/components/plans";
-import { messages } from "@/i18n";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
+import { BackButton } from "@/shared/layout/back-button";
 
 const copy = messages.plus;
 
@@ -13,6 +15,10 @@ export const metadata: Metadata = { title: copy.metaTitle };
 export default function PlusPage() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-3xl px-safe pt-safe pb-safe">
+      {/* Members only: anyone without a live session goes to sign-in and back. */}
+      <Suspense fallback={null}>
+        <AuthGate returnTo={routes.plus} />
+      </Suspense>
       <header className="flex h-11 items-center">
         <BackButton fallbackHref={routes.profile} />
       </header>

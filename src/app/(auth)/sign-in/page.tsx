@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { routes } from "@/config/routes";
+import { AuthNotice } from "@/features/auth/components/auth-notice";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
-import { messages } from "@/i18n";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
 
 const copy = messages.auth.signIn;
 
@@ -18,6 +20,12 @@ export default function SignInPage() {
         {copy.title}
       </h1>
       <p className="mt-3 text-pretty text-muted-foreground">{copy.subtitle}</p>
+
+      <div className="mt-6 empty:hidden">
+        <Suspense fallback={null}>
+          <AuthNotice />
+        </Suspense>
+      </div>
 
       <SignInForm className="mt-8" />
 

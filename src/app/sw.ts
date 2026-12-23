@@ -5,7 +5,8 @@
  * Scope of what it does is deliberately narrow (docs/DECISIONS.md, ADR-002):
  *
  * - precaches the build's static assets and the offline page;
- * - keeps the HTML of pages the visitor has opened, for offline reloads;
+ * - keeps the HTML of pages the visitor has opened, for offline reloads
+ *   (`shared/lib/kept-pages.ts` adds the tabs opened inside the app);
  * - answers a failed page load with the offline page.
  *
  * It does not touch RSC, prefetch or Server Action requests. Those go to the
@@ -23,9 +24,10 @@ import {
   type SerwistGlobalConfig,
 } from "serwist";
 
-import { routes } from "@/config/routes";
-import { vendorPathPrefix } from "@/config/vendor-paths";
-import { cacheNames } from "@/features/pwa/lib/constants";
+import { routes } from "@/shared/config/routes";
+import { cacheNames } from "@/shared/config/service-worker";
+import { vendorPathPrefix } from "@/shared/config/vendor-paths";
+import { isWorthKeeping } from "@/shared/lib/kept-pages";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -56,14 +58,6 @@ const runtimeCaching: RuntimeCaching[] = [
     }),
   },
   {
-    // City datasets: usable offline once loaded, refreshed in the background.
-    matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith("/data/"),
-    handler: new StaleWhileRevalidate({
-      cacheName: cacheNames.cityData,
-      plugins: [new ExpirationPlugin({ maxEntries: 16, maxAgeSeconds: 30 * DAY_IN_SECONDS })],
-    }),
-  },
-  {
     matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname === "/_next/image",
     handler: new StaleWhileRevalidate({
       cacheName: cacheNames.optimizedImages,
@@ -76,7 +70,14 @@ const runtimeCaching: RuntimeCaching[] = [
     handler: new NetworkFirst({
       cacheName: cacheNames.pages,
       networkTimeoutSeconds: 5,
-      plugins: [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 7 * DAY_IN_SECONDS })],
+      plugins: [
+        {
+          // Status 0 is a redirect, which the browser follows by itself.
+          cacheWillUpdate: async ({ response }) =>
+            response.status === 0 || (await isWorthKeeping(response)) ? response : null,
+        },
+        new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 7 * DAY_IN_SECONDS }),
+      ],
     }),
   },
 ];
@@ -100,3 +101,8 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// A kept page names the scripts of the build that made it, and a new build drops
+// the ones it no longer uses. Such a page would stay behind the splash screen for
+// good, so the copies go when a new worker takes over.
+self.addEventListener("activate", (event) => event.waitUntil(caches.delete(cacheNames.pages)));

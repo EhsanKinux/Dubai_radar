@@ -1,68 +1,58 @@
-import type { AreaSummary, BuildingSummary } from "@/features/listings/types";
-import { distanceMetres, pointInRing, type LngLat, type Ring } from "@/lib/geo";
+import { bboxOfRing, pointInRing, type LngLat, type Ring } from "@/shared/lib/geo";
 
-import type { Amenity } from "../types";
+import { pointInside, polygonsOf } from "./pick-building";
 import { outsetFootprint, squareAround, type BuildingFocus, type UnitPlacement } from "./unit-geometry";
 
-/** Community outlines as GeoJSON; `active` marks the one the filters pick. */
-export function communitiesToGeoJSON(
-  areas: AreaSummary[],
-  activeAreaId?: string,
-): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
-  return {
-    type: "FeatureCollection",
-    features: areas.map((area) => ({
-      type: "Feature",
-      id: area.id,
-      geometry: { type: "Polygon", coordinates: [[...area.boundary, area.boundary[0]]] },
-      properties: { id: area.id, name: area.name, active: area.id === activeAreaId },
-    })),
-  };
+/** The chosen building is drawn over the plain one, just outside its walls so both never share a face. */
+const SKIN_METRES = 1.2;
+
+/** A shape the basemap draws; one can hold several buildings of the same height. */
+export interface BuildingShape {
+  geometry: GeoJSON.Geometry;
+  properties: Record<string, unknown> | null;
 }
 
-export function amenitiesToGeoJSON(amenities: Amenity[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
-  return {
-    type: "FeatureCollection",
-    features: amenities.map(({ location, ...properties }) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: location },
-      properties,
-    })),
-  };
+/** A building to draw over, and the value its colour comes from. */
+export interface LitBuilding {
+  location: LngLat;
+  outlines: Ring[];
+  value?: number;
 }
 
 /**
- * The sample building at a tapped spot: one whose point lies inside the
- * tapped footprint, else the nearest within `maxMetres`. Tile footprints can
- * be cut at tile edges, which is why distance is the fallback.
+ * The mapped shapes that make up some buildings: those standing on a
+ * building's point, and those whose middle lies inside one of its outlines (a
+ * tower on its podium). Only the parts of a tile shape that belong are taken.
  */
-export function findBuilding(
-  buildings: BuildingSummary[],
-  at: LngLat,
-  footprint: Ring | null,
-  maxMetres: number,
-): BuildingSummary | undefined {
-  if (footprint) {
-    const inside = buildings.find((building) => pointInRing(building.location, footprint));
-    if (inside) return inside;
-  }
-  let best: BuildingSummary | undefined;
-  let bestDistance = maxMetres;
-  for (const building of buildings) {
-    const distance = distanceMetres(at, building.location);
-    if (distance <= bestDistance) {
-      best = building;
-      bestDistance = distance;
+export function shapesOf(shapes: BuildingShape[], buildings: LitBuilding[]): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  const reach = buildings.map(({ location, outlines }) => bboxOfRing([location, ...outlines.flat()]));
+  const features: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+  if (buildings.length === 0) return { type: "FeatureCollection", features };
+
+  for (const { geometry, properties } of shapes) {
+    for (const [ring, ...courtyards] of polygonsOf(geometry)) {
+      const [west, south, east, north] = bboxOfRing(ring);
+      let middle: LngLat | undefined;
+      const owner = buildings.find(({ location, outlines }, i) => {
+        // Most buildings are nowhere near this shape.
+        if (reach[i][0] > east || reach[i][2] < west || reach[i][1] > north || reach[i][3] < south) return false;
+        if (pointInRing(location, ring)) return true;
+        middle ??= pointInside(ring);
+        return outlines.some((outline) => pointInRing(middle!, outline));
+      });
+      if (!owner) continue;
+      features.push({
+        type: "Feature",
+        geometry: { type: "Polygon", coordinates: [outsetFootprint(ring, SKIN_METRES), ...courtyards] },
+        properties: {
+          height: (Number(properties?.render_height) || 0) + SKIN_METRES,
+          base: Number(properties?.render_min_height) || 0,
+          value: owner.value,
+        },
+      });
     }
   }
-  return best;
-}
-
-/** The outer ring of a (multi)polygon from a tile feature, if it has one. */
-export function outerRing(geometry: GeoJSON.Geometry): Ring | null {
-  if (geometry.type === "Polygon") return geometry.coordinates[0] as Ring;
-  if (geometry.type === "MultiPolygon") return geometry.coordinates[0]?.[0] as Ring;
-  return null;
+  return { type: "FeatureCollection", features };
 }
 
 const closed = (ring: Ring) => [...ring, ring[0]];
@@ -81,7 +71,7 @@ const BAND_OUTSET_METRES = 1;
 /** The selected building's floors, cones and apartments as map features (ADR-014). */
 export function buildingFocusToGeoJSON(focus: BuildingFocus | null): BuildingFocusGeoJSON {
   const empty = { type: "FeatureCollection" as const, features: [] };
-  if (!focus) return { floorBands: empty, viewCones: empty, units: empty };
+  if (!focus?.building.footprint) return { floorBands: empty, viewCones: empty, units: empty };
 
   const band = outsetFootprint(focus.building.footprint, BAND_OUTSET_METRES);
   const floors = new Map<number, UnitPlacement>();
@@ -106,6 +96,7 @@ export function buildingFocusToGeoJSON(focus: BuildingFocus | null): BuildingFoc
           focused: unit.propertyId === focus.focusPropertyId,
           // Cones are flat fans at window height (view-cone-layer.ts).
           base: unit.windowHeight,
+          color: unit.color,
         },
       })),
     },

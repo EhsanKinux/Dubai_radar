@@ -3,28 +3,27 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
 
-import { routes } from "@/config/routes";
 import {
   filtersToParams,
   mapSelectionParams,
   parseSearchFiltersFrom,
   searchParamNames,
-} from "@/features/listings/lib/search-params";
-import type { SearchFilters } from "@/features/listings/types";
+} from "@/entities/listings/lib/search-params";
+import type { SearchFilters } from "@/entities/listings/types";
+import { routes } from "@/shared/config/routes";
 
 import { parseCamera, serializeCamera } from "../lib/camera";
-import type { MapCamera, MapView } from "../types";
+import type { MapCamera } from "../types";
 
 /** Map-only query keys; the filter keys are shared with search. */
 export const mapParamNames = {
   camera: "at",
-  view: "view",
   ...mapSelectionParams,
 } as const;
 
 /**
  * Everything the map screen keeps in the URL: filters (same keys as search),
- * the camera, 2D or 3D, and the selected home or building. Writes use the
+ * the camera, and the selected home or building. Writes use the
  * native History API with `replaceState`, which Next.js syncs with
  * `useSearchParams` without a navigation: panning must not fill the history
  * or re-render the server page.
@@ -36,7 +35,6 @@ export function useMapUrlState() {
     () => ({
       filters: parseSearchFiltersFrom(new URLSearchParams(params.toString())),
       camera: parseCamera(params.get(mapParamNames.camera)),
-      view: (params.get(mapParamNames.view) === "city" ? "city" : "map") as MapView,
       homeId: params.get(mapParamNames.home) ?? undefined,
       buildingId: params.get(mapParamNames.building) ?? undefined,
     }),
@@ -52,6 +50,8 @@ export function useMapUrlState() {
       if (value === undefined || value === "") next.delete(key);
       else next.set(key, value);
     }
+    // Links from before ADR-024 may still ask for the 3D city.
+    next.delete("view");
     const query = next.toString();
     window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
   }, []);
@@ -77,16 +77,11 @@ export function useMapUrlState() {
     [update],
   );
 
-  const setView = useCallback(
-    (view: MapView) => update({ [mapParamNames.view]: view === "city" ? "city" : undefined }),
-    [update],
-  );
-
   const setSelection = useCallback(
     (selection: { home?: string; building?: string }) =>
       update({ [mapParamNames.home]: selection.home, [mapParamNames.building]: selection.building }),
     [update],
   );
 
-  return { ...state, setFilters, setCamera, setView, setSelection };
+  return { ...state, setFilters, setCamera, setSelection };
 }

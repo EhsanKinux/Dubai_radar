@@ -1,5 +1,5 @@
-import { RadarEmblem } from "@/components/brand/radar-emblem";
-import { messages } from "@/i18n";
+import { RadarEmblem } from "@/shared/brand/radar-emblem";
+import { messages } from "@/shared/i18n";
 
 /** Shown in the static shell until the map's client code is ready. */
 export function MapLoading() {

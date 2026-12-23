@@ -29,11 +29,14 @@ uniform mat4 u_matrix;
 in vec3 a_pos;
 in vec2 a_data;
 in vec4 a_frame;
+in vec3 a_color;
 out float v_along;
 out float v_focused;
 out vec2 v_offset;
 flat out vec2 v_direction;
+flat out vec3 v_color;
 void main() {
+  v_color = a_color;
   v_along = a_data.x;
   v_focused = a_data.y;
   v_offset = a_frame.xy;
@@ -43,8 +46,6 @@ void main() {
 
 const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
-uniform vec3 u_color;
-uniform vec3 u_edge_color;
 uniform vec3 u_focus_color;
 uniform vec3 u_focus_edge_color;
 // x: fill, y: edge; for other cones and for the focused one.
@@ -56,6 +57,7 @@ in float v_along;
 in float v_focused;
 in vec2 v_offset;
 flat in vec2 v_direction;
+flat in vec3 v_color;
 out vec4 fragColor;
 
 // 1 within about 'px' screen pixels of where 'value' reaches 1.
@@ -74,8 +76,8 @@ void main() {
   float edge = max(rim(side, 2.5), rim(v_along, 2.5));
 
   vec2 opacity = mix(u_opacity, u_focus_opacity, v_focused);
-  vec3 fill = mix(u_color, u_focus_color, v_focused);
-  vec3 line = mix(u_edge_color, u_focus_edge_color, v_focused);
+  vec3 fill = mix(v_color, u_focus_color, v_focused);
+  vec3 line = mix(v_color, u_focus_edge_color, v_focused);
 
   float fillAlpha = opacity.x * (1.0 - 0.5 * v_along);
   float alpha = mix(fillAlpha, opacity.y, edge);
@@ -94,8 +96,8 @@ const OPACITY: Record<"visible" | "hidden", PassOpacity> = {
   hidden: { cone: [0.16, 0.45], dimmedCone: [0, 0], focused: [0.3, 0.7] },
 };
 
-/** Floats per vertex: position (3), along + focused (2), offset from apex + direction (4). */
-const STRIDE = 9;
+/** Floats per vertex: position (3), along + focused (2), offset from apex + direction (4), colour (3). */
+const STRIDE = 12;
 
 interface Geometry {
   vertices: Float32Array;
@@ -106,7 +108,11 @@ interface Geometry {
   hasFocus: boolean;
 }
 
-function buildGeometry(cones: GeoJSON.FeatureCollection<GeoJSON.Polygon>): Geometry | null {
+/** A cone is drawn in its own `color` property (what a side sees), else in `defaultColor`. */
+function buildGeometry(
+  cones: GeoJSON.FeatureCollection<GeoJSON.Polygon>,
+  defaultColor: [number, number, number],
+): Geometry | null {
   const first = cones.features[0]?.geometry.coordinates[0]?.[0];
   if (!first) return null;
 
@@ -128,6 +134,8 @@ function buildGeometry(cones: GeoJSON.FeatureCollection<GeoJSON.Polygon>): Geome
     const altitude = Number(feature.properties?.base ?? 0);
     const focused = feature.properties?.focused === true ? 1 : 0;
     hasFocus ||= focused === 1;
+    const own: unknown = feature.properties?.color;
+    const color = typeof own === "string" ? toUnitRgb(own) : defaultColor;
 
     const local = ring.map(([lng, lat]) => {
       const point = MercatorCoordinate.fromLngLat([lng, lat]);
@@ -139,7 +147,7 @@ function buildGeometry(cones: GeoJSON.FeatureCollection<GeoJSON.Polygon>): Geome
     const direction = [(middle[0] - apex[0]) / length, (middle[1] - apex[1]) / length];
 
     const vertex = ([x, y]: number[], along: number) =>
-      out.push(x, y, altitude, along, focused, x - apex[0], y - apex[1], direction[0], direction[1]);
+      out.push(x, y, altitude, along, focused, x - apex[0], y - apex[1], direction[0], direction[1], ...color);
 
     for (let i = 0; i < arc.length - 1; i++) {
       vertex(apex, 0);
@@ -176,8 +184,6 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
 
 const UNIFORMS = [
   "u_matrix",
-  "u_color",
-  "u_edge_color",
   "u_focus_color",
   "u_focus_edge_color",
   "u_opacity",
@@ -188,12 +194,12 @@ const UNIFORMS = [
 
 export function createViewConeLayer(id: string, palette: MapPalette): ViewConeLayer {
   const colors = {
-    u_color: toUnitRgb(palette.signal),
-    u_edge_color: toUnitRgb(palette.signal),
     u_focus_color: toUnitRgb(palette.highlight),
     // White rim: reads on sand-coloured desert and on water alike.
     u_focus_edge_color: toUnitRgb(palette.label),
   };
+
+  const defaultColor = toUnitRgb(palette.signal);
 
   let map: { triggerRepaint(): void } | null = null;
   let program: WebGLProgram | null = null;
@@ -237,6 +243,7 @@ export function createViewConeLayer(id: string, palette: MapPalette): ViewConeLa
       attribute("a_pos", 3, 0);
       attribute("a_data", 2, 3);
       attribute("a_frame", 4, 5);
+      attribute("a_color", 3, 9);
       gl.bindVertexArray(null);
       uploaded = false;
     },
@@ -251,7 +258,7 @@ export function createViewConeLayer(id: string, palette: MapPalette): ViewConeLa
     },
 
     setData(cones) {
-      geometry = buildGeometry(cones);
+      geometry = buildGeometry(cones, defaultColor);
       uploaded = false;
       map?.triggerRepaint();
     },

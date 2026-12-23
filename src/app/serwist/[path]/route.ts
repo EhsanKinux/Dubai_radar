@@ -1,8 +1,7 @@
 import { spawnSync } from "node:child_process";
-
 import { createSerwistRoute } from "@serwist/turbopack";
 
-import { routes } from "@/config/routes";
+import { routes } from "@/shared/config/routes";
 
 /**
  * Bundles `src/app/sw.ts` with esbuild and serves it (and its source map)
@@ -22,8 +21,17 @@ const revision =
 export const { generateStaticParams, GET } = createSerwistRoute({
   swSrc: "src/app/sw.ts",
   additionalPrecacheEntries: [{ url: routes.offline, revision }],
-  // Map engines and city data are large and only some visitors need them;
-  // they are cached on first use instead (runtime caching in sw.ts, ADR-011).
-  globIgnores: ["public/vendor/**/*", "public/data/**/*"],
+  globIgnores: [
+    // The map engine is large and only some visitors need it;
+    // it is cached on first use instead (runtime caching in sw.ts, ADR-011).
+    "public/vendor/**/*",
+    // Only the phone or the browser asks for these, while the app is installed.
+    "public/icons/**/*",
+    "public/launch/**/*",
+    "public/screenshots/**/*",
+    // Every picture is there for upright and wide screens and in two file types,
+    // and a device needs one of the four. Kept on first use (sw.ts, ADR-035).
+    ".next/static/media/**/*.{avif,webp}",
+  ],
   useNativeEsbuild: true,
 });

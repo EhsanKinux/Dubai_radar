@@ -1,10 +1,10 @@
 import { Box } from "lucide-react";
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
-import { routes } from "@/config/routes";
-import { messages } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 
 const copy = messages.plus;
 

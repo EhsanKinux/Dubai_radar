@@ -1,10 +1,11 @@
 import { WifiOff } from "lucide-react";
 import type { Metadata } from "next";
 
-import { Button } from "@/components/ui/button";
-import { routes } from "@/config/routes";
 import { ReloadButton } from "@/features/pwa/components/reload-button";
-import { messages } from "@/i18n";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
+import { StatusScreen } from "@/shared/layout/status-screen";
+import { Button } from "@/shared/ui/button";
 
 export const metadata: Metadata = {
   title: messages.pwa.offlineTitle,
@@ -18,21 +19,12 @@ export const metadata: Metadata = {
  */
 export default function OfflinePage() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-safe pt-safe pb-safe text-center">
-      <div className="grid size-16 place-items-center rounded-full border border-border bg-card">
-        <WifiOff aria-hidden="true" className="size-7 text-muted-foreground" />
-      </div>
-      <h1 className="mt-6 font-display text-4xl text-balance text-foreground">
-        {messages.pwa.offlineTitle}
-      </h1>
-      <p className="mt-3 text-pretty text-muted-foreground">{messages.pwa.offlineBody}</p>
-      <div className="mt-8 grid w-full gap-3">
-        <ReloadButton />
-        {/* A plain link: a full page load lets the service worker answer. */}
-        <Button asChild variant="ghost">
-          <a href={routes.home}>{messages.common.goHome}</a>
-        </Button>
-      </div>
-    </main>
+    <StatusScreen icon={WifiOff} title={messages.pwa.offlineTitle} body={messages.pwa.offlineBody}>
+      <ReloadButton />
+      {/* A plain link: a full page load lets the service worker answer. */}
+      <Button asChild variant="ghost">
+        <a href={routes.home}>{messages.common.goHome}</a>
+      </Button>
+    </StatusScreen>
   );
 }

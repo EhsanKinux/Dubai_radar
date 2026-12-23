@@ -11,6 +11,9 @@
   }
 }
 
+/* The installed app, not a browser tab. In code: `isInstalledApp()`. */
+@custom-variant standalone (@media (display-mode: standalone));
+
 /* ---------------------------------------------------------------------------
    Design tokens
    Night navy surfaces, warm sand as the single accent, Gulf teal reserved for
@@ -33,13 +36,43 @@
   --map-road: #ffffff;
   --map-road-major: #f4d797;
   --map-building: #f1ede4;
+  --map-sky: #86b6dc;
+  --map-haze: #e6edf0;
+  --map-sun: #fff6e4;
   --map-label: #ffffff;
   --map-label-strong: #ffffff;
   --map-halo: #0b1220;
   --map-highlight: #f2c66d;
+  /* Registered prices, low to high; views, clear and not sure (ADR-025). */
+  --map-price-low: #a5dec9;
+  --map-price-mid: #3b97b3;
+  --map-price-high: #213c86;
+  --map-view-clear: #12897d;
+  --map-view-unsure: #a7d8d1;
+
+  /* The 3D building page: an architect's model in daylight (ADR-022). Read by
+     src/shared/three/palette.ts. Not themed on purpose. */
+  --model-glass: #4f8194;
+  --model-plate: #f4f3ef;
+  --model-around: #f1efea;
+  --model-flat: #cfc8ba;
+  --model-ground: #ddd7ca;
+  --model-water: #7fb3c4;
+  --model-park: #aebf98;
+  --model-haze: #eef0f0;
+  --model-sky: #6fa6d0;
+  --model-sun: #fff3df;
 
   /* Height of the bottom tab bar, without the home-indicator inset. */
   --tabbar-height: 4rem;
+
+  /* The side a deeper page comes in from, and how it moves. */
+  --page-side: 100%;
+  --page-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[dir="rtl"] {
+  --page-side: -100%;
 }
 
 /* Light theme. Also applies to any subtree pinned with data-theme="light"
@@ -60,6 +93,19 @@
   --signal: #17786f;
   --destructive: #b3261e;
   --ring: #7d5f27;
+  /* Prices on Home's map, low to high: the big map's colours. */
+  --price-low: var(--map-price-low);
+  --price-mid: var(--map-price-mid);
+  --price-high: var(--map-price-high);
+  /* Small drawings of buildings: walls from shade to light (ADR-035). */
+  --drawing-wall-0: #a99b80;
+  --drawing-wall-1: #bdb097;
+  --drawing-wall-2: #d2c7b1;
+  --drawing-wall-3: #e6decd;
+  --drawing-wall-4: #f4eee1;
+  --drawing-roof: #fffdf7;
+  --drawing-floors: rgb(125 106 69 / 0.42);
+  --drawing-shadow: rgb(90 74 42 / 0.16);
   /* Glass (ADR-015, ADR-016), laid over Glassy UI's frost. Bars and controls
      are clear glass, as in Glassy's own demo: its light-theme veil. Sheets and
      toasts are denser slabs that keep text at 4.5:1 over a pure white or black
@@ -104,6 +150,19 @@
   --signal: #3fb8af;
   --destructive: #ff9585;
   --ring: #ebcb8b;
+  /* Prices on Home's map: on a dark page the highest is the brightest. */
+  --price-low: #24506b;
+  --price-mid: #4f9a97;
+  --price-high: #f2d08b;
+  /* Small drawings of buildings: the same at night, with lit storeys. */
+  --drawing-wall-0: #101a2e;
+  --drawing-wall-1: #17233c;
+  --drawing-wall-2: #22314f;
+  --drawing-wall-3: #334669;
+  --drawing-wall-4: #4a6089;
+  --drawing-roof: #6a80a8;
+  --drawing-floors: rgb(235 203 139 / 0.62);
+  --drawing-shadow: rgb(2 5 11 / 0.55);
   /* Clear glass: Glassy's dark veil, nothing dimmed. */
   --glass-tint: rgb(255 255 255 / 0.02);
   --glass-backdrop-brightness: 1;
@@ -167,6 +226,24 @@
   --lg-focus-ring: var(--ring);
 }
 
+/* A night page inside the light theme (the introduction). The library's light
+   rules reach every button below a light <html>, so its night values are set
+   again here; without them clear glass is pale under pale text. */
+[data-lg-theme="light"] [data-lg-theme="dark"] .lg-button:not(.lg-button--prominent) {
+  --lg-button-fill: rgb(255 255 255 / 0.07);
+  --lg-button-fill-hover: rgb(255 255 255 / 0.11);
+  --lg-button-sheen: 0.1;
+  --lg-button-glow: 0.14;
+  --lg-button-glow-pressed: 0.26;
+  --lg-button-shade: 0 0 0;
+  --lg-button-shade-near: 0.32;
+  --lg-button-shade-far: 0.36;
+}
+
+[data-lg-theme="light"] [data-lg-theme="dark"] .lg-button.lg-button--ghost {
+  --lg-button-fill: transparent;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -181,6 +258,11 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-signal: var(--signal);
+  --color-map-price-low: var(--map-price-low);
+  --color-map-price-mid: var(--map-price-mid);
+  --color-map-price-high: var(--map-price-high);
+  --color-map-view-clear: var(--map-view-clear);
+  --color-map-view-unsure: var(--map-view-unsure);
   --color-destructive: var(--destructive);
   --color-ring: var(--ring);
 
@@ -250,6 +332,9 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* Native apps don't rubber-band the whole document. Browsers read this from
+       here; older ones read it from <body>. */
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -257,7 +342,6 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    /* Native apps don't rubber-band the whole document. */
     overscroll-behavior-y: none;
   }
 
@@ -277,8 +361,34 @@
     outline-offset: 2px;
   }
 
+  /* The cross that empties a search field, in our colour instead of the browser's. */
+  [type="search"]::-webkit-search-cancel-button {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-inline-start: 0.5rem;
+    appearance: none;
+    cursor: pointer;
+    background: var(--muted-foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
   ::selection {
     background: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+
+  /* In the installed app a long press on a control does nothing: no preview of
+     the link, no marked label, no link that hangs on the finger. Texts can still
+     be selected. */
+  @media (display-mode: standalone) {
+    a,
+    button,
+    label,
+    nav {
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+      user-select: none;
+    }
   }
 }
 
@@ -302,6 +412,12 @@
   margin-inline: calc(-1 * max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem));
 }
 
+/* The same at the top: cancels `pt-safe`, for a picture that starts at the
+   upper edge of the screen. */
+@utility mt-safe-bleed {
+  margin-top: calc(-1 * max(env(safe-area-inset-top), 1rem));
+}
+
 @utility scroll-px-safe {
   scroll-padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem);
 }
@@ -318,6 +434,29 @@
 /* The tab bar's own inset: smaller than `pb-safe`, the labels sit close. */
 @utility pb-tabbar-inset {
   padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+/* What lies under the tab bar, on a page with pictures (`TabBarFade`): the page's
+   own colour, as strong as the bar's words (4.5:1) and icons (3:1) need it. */
+@utility tabbar-fade {
+  --top: calc(max(env(safe-area-inset-bottom), 0.5rem) + var(--tabbar-height));
+  /* How far it goes on above the bar. */
+  --reach: 4rem;
+
+  height: calc(var(--top) + var(--reach));
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--background) 98%, transparent),
+    color-mix(in srgb, var(--background) 95%, transparent) calc(var(--top) - 2.25rem),
+    color-mix(in srgb, var(--background) 86%, transparent) calc(var(--top) - 0.5rem),
+    color-mix(in srgb, var(--background) 46%, transparent) calc(var(--top) + var(--reach) * 0.25),
+    color-mix(in srgb, var(--background) 12%, transparent) calc(var(--top) + var(--reach) * 0.625),
+    transparent
+  );
+
+  @media (max-height: 520px) {
+    --reach: 1.5rem;
+  }
 }
 
 /* Glass materials (ADR-015, ADR-016), applied by `GlassPlate` to a Glassy UI
@@ -384,6 +523,19 @@
   }
 }
 
+/* A card gives a little under the finger, as the glass buttons do; not when it is
+   the button on it that is pressed. */
+@utility pressable {
+  transition:
+    scale 0.2s var(--ease-out-quart),
+    border-color 0.2s ease;
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:has(button:active)) {
+      scale: 0.98;
+    }
+  }
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -427,6 +579,163 @@ html[data-splash="done"] .splash {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   Moving between pages (ADR-032)
+   `data-motion` on <html> says which way (`PageMotion`). While pages slide, the
+   browser shows a picture of the old page (`old`) and the new one (`new`).
+--------------------------------------------------------------------------- */
+::view-transition {
+  background: var(--brand-night);
+  /* Taps already go to the new page. */
+  pointer-events: none;
+}
+
+::view-transition-image-pair(root) {
+  isolation: auto;
+}
+
+/* Nothing moves unless a rule below says so. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* The page below is pushed a little aside and darkened; the splash never moves. */
+html[data-splash="done"][data-motion="forward"] {
+  &::view-transition-old(root) {
+    animation: page-under 0.38s var(--page-ease) both;
+  }
+  &::view-transition-new(root) {
+    animation: page-over 0.38s var(--page-ease) both;
+    box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.35);
+  }
+}
+
+html[data-splash="done"][data-motion="back"] {
+  &::view-transition-old(root) {
+    z-index: 1;
+    animation: page-off 0.36s var(--page-ease) both;
+    box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.35);
+  }
+  &::view-transition-new(root) {
+    animation: page-uncover 0.36s var(--page-ease) both;
+  }
+}
+
+@keyframes page-over {
+  from {
+    transform: translateX(var(--page-side));
+  }
+}
+
+@keyframes page-under {
+  to {
+    transform: translateX(calc(var(--page-side) * -0.28));
+    opacity: 0.8;
+  }
+}
+
+@keyframes page-off {
+  to {
+    transform: translateX(var(--page-side));
+  }
+}
+
+@keyframes page-uncover {
+  from {
+    transform: translateX(calc(var(--page-side) * -0.28));
+    opacity: 0.8;
+  }
+}
+
+/* A whole window sliding is too much on a big screen: a short step and a fade. */
+@media (min-width: 64rem) {
+  html[data-splash="done"]:is([data-motion="forward"], [data-motion="back"]) {
+    --page-side: 2rem;
+    &::view-transition {
+      background: var(--background);
+    }
+    &::view-transition-old(root) {
+      animation: page-leave 0.16s ease-in both;
+      box-shadow: none;
+    }
+    &::view-transition-new(root) {
+      animation: page-arrive 0.26s var(--ease-out-quart) both;
+      box-shadow: none;
+    }
+  }
+
+  html[data-motion="back"] {
+    --page-side: -2rem;
+  }
+}
+
+@keyframes page-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(var(--page-side));
+  }
+}
+
+/* Changing tabs: a sheet in the page's colour lies over the new screen, under
+   the tab bar, and lifts. */
+.page-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--background);
+  pointer-events: none;
+  animation: page-veil 0.18s ease-out both;
+}
+
+@keyframes page-veil {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Pulling to refresh (`PullToRefresh`): the disc follows the finger by `--pull`
+   (1 is far enough), waits at the top while the page is asked for, and goes. */
+.pull-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: max(env(safe-area-inset-top), 0px);
+  border-radius: 50%;
+  background: var(--brand-night);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--brand-sand) 30%, transparent),
+    0 8px 24px rgb(0 0 0 / 0.35);
+  translate: 0 calc(-120% + var(--pull, 0) * 4.5rem);
+  transition: translate 0.3s var(--page-ease);
+
+  .radar-sweep {
+    rotate: calc(var(--pull, 0) * 300deg);
+  }
+
+  &[data-pulling] {
+    transition: none;
+  }
+
+  &[data-spinning] {
+    translate: 0 1rem;
+
+    .radar-sweep {
+      animation-duration: 1.1s;
+    }
+  }
+}
+
 /* The sweep is a conic gradient clipped to the radar disc. */
 .radar-sweep {
   background: conic-gradient(
@@ -457,6 +766,16 @@ html[data-splash="done"] .splash {
 
   .splash {
     animation: splash-failsafe 0.01ms linear 8s forwards !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  .page-veil {
+    display: none;
   }
 }
 

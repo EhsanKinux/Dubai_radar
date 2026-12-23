@@ -1,4 +1,4 @@
-import type { BBox } from "@/lib/geo";
+import type { BBox } from "@/shared/lib/geo";
 
 import type { MapCamera } from "../types";
 
@@ -25,6 +25,8 @@ export const mapConfig = {
   maxBounds: [54.85, 24.75, 55.65, 25.45] as BBox,
   minZoom: 9,
   maxZoom: 19,
+  /** Nearly level with the ground, so the skyline stands against the sky. */
+  maxPitch: 82,
 
   /**
    * First view: Downtown Dubai, close and tilted so the towers stand up,
@@ -37,16 +39,9 @@ export const mapConfig = {
     pitch: 58,
   } satisfies MapCamera,
 
-  /** Viewport requests snap to this grid (degrees) so panning repeats URLs. */
-  listingGridStep: 0.02,
+  /** All of the city from above: where prices and views compare best. */
+  cityCamera: { center: [55.235, 25.12], zoom: 10.4, bearing: 0, pitch: 0 } satisfies MapCamera,
 
   /** Zoom at which buildings rise as 3D extrusions. */
   buildingsMinZoom: 14,
-
-  /** Same-place homes (one tower) never expand; tapping them opens a list. */
-  clusterRadius: 52,
-  clusterMaxZoom: 17,
-
-  /** A tap within this distance of a sample building's point selects it. */
-  buildingMatchMetres: 60,
 } as const;

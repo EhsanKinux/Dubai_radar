@@ -1,0 +1,120 @@
+/* Small drawings of buildings (ADR-035). The colours are tokens, see globals.css. */
+.drawing {
+  overflow: visible;
+}
+
+.drawing-0,
+.drawing-1,
+.drawing-2,
+.drawing-3,
+.drawing-4,
+.drawing-roof {
+  /* A hair of its own colour closes the seams between walls. */
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.drawing-0 {
+  fill: var(--drawing-wall-0);
+  stroke: var(--drawing-wall-0);
+}
+
+.drawing-1 {
+  fill: var(--drawing-wall-1);
+  stroke: var(--drawing-wall-1);
+}
+
+.drawing-2 {
+  fill: var(--drawing-wall-2);
+  stroke: var(--drawing-wall-2);
+}
+
+.drawing-3 {
+  fill: var(--drawing-wall-3);
+  stroke: var(--drawing-wall-3);
+}
+
+.drawing-4 {
+  fill: var(--drawing-wall-4);
+  stroke: var(--drawing-wall-4);
+}
+
+.drawing-roof {
+  fill: var(--drawing-roof);
+  stroke: var(--drawing-roof);
+}
+
+/* Storeys: thin joints by day, lit windows at night. */
+.drawing-floors {
+  fill: none;
+  stroke: var(--drawing-floors);
+  stroke-width: 0.6;
+}
+
+[data-theme="dark"] .drawing-floors {
+  stroke-width: 1.1;
+  stroke-dasharray: 2.5 2 5 3.5 1.5 4;
+}
+
+[data-theme="light"] .drawing-floors {
+  stroke-width: 0.6;
+  stroke-dasharray: none;
+}
+
+.drawing-shadow {
+  fill: var(--drawing-shadow);
+}
+
+.drawing-ring {
+  fill: none;
+  stroke: var(--primary);
+  stroke-opacity: 0.35;
+}
+
+.drawing-ring + .drawing-ring {
+  stroke-opacity: 0.18;
+}
+
+/* Only the plan is known, not the height. */
+.drawing-plan {
+  fill: var(--primary);
+  fill-opacity: 0.22;
+  stroke: var(--primary);
+  stroke-dasharray: 3 2;
+}
+
+.drawing-mark {
+  path {
+    fill: none;
+    stroke: var(--muted-foreground);
+    stroke-width: 0.8;
+  }
+
+  text {
+    fill: var(--foreground);
+    font-size: 11px;
+    font-weight: 600;
+  }
+}
+
+/* Inside a `WhenSeen` a building goes up from the ground, once: first the rings,
+   then storey by storey to its roof, with the mark of its height growing along.
+   Its neighbours follow by `--place`. */
+[data-seen="no"] .drawing {
+  clip-path: inset(100% -50% 0);
+}
+
+[data-seen="yes"] .drawing {
+  animation: drawing-rise 0.9s var(--ease-out-quart) backwards;
+  animation-delay: calc(var(--place, 0) * 80ms);
+}
+
+@keyframes drawing-rise {
+  from {
+    clip-path: inset(100% -50% 0);
+  }
+
+  to {
+    clip-path: inset(-10% -50% -10%);
+  }
+}

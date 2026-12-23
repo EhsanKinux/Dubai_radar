@@ -11,6 +11,11 @@ import type { MapPalette } from "./map-palette";
  * and selections still read first.
  */
 export const BASEMAP_SOURCE = "openmaptiles";
+/** Buildings grow out of the ground over this much zoom. */
+const BUILDINGS_RISE = 0.6;
+/** How much of its height a building shows at a zoom: 0 to 1. */
+export const buildingGrowth = (zoom: number) =>
+  Math.min(1, Math.max(0, (zoom - mapConfig.buildingsMinZoom) / BUILDINGS_RISE));
 export const IMAGERY_SOURCE = "satellite";
 
 /** Id of the 3D buildings layer; tapping it selects a building. */
@@ -78,10 +83,11 @@ export function basemapLayers(palette: MapPalette): LayerSpecification[] {
         "fill-extrusion-height": [
           "interpolate", ["linear"], ["zoom"],
           mapConfig.buildingsMinZoom, 0,
-          mapConfig.buildingsMinZoom + 0.6, ["get", "render_height"],
+          mapConfig.buildingsMinZoom + BUILDINGS_RISE, ["get", "render_height"],
         ],
         "fill-extrusion-base": ["get", "render_min_height"],
-        "fill-extrusion-opacity": 0.82,
+        // Solid: towers hide what is behind them, so depth reads (ADR-024).
+        "fill-extrusion-opacity": 1,
         "fill-extrusion-vertical-gradient": true,
       },
     },
@@ -134,6 +140,17 @@ export function basemapStyle(palette: MapPalette): StyleSpecification {
   return {
     version: 8,
     glyphs: mapConfig.glyphsUrl,
+    // Afternoon sun from the south-west, fixed to the city: walls keep their
+    // light and shade while the camera turns (ADR-024).
+    light: { anchor: "map", position: [1.4, 225, 40], color: palette.sun, intensity: 0.42 },
+    sky: {
+      "sky-color": palette.sky,
+      "horizon-color": palette.haze,
+      "fog-color": palette.haze,
+      "sky-horizon-blend": 0.7,
+      "horizon-fog-blend": 0.6,
+      "fog-ground-blend": 0.85,
+    },
     sources: {
       [IMAGERY_SOURCE]: {
         type: "raster",

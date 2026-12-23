@@ -78,9 +78,12 @@ not to the OS setting. To pin a subtree, put `data-theme="dark"` on it.
   screen edges.
 - Tab screens are wrapped in `Screen`, which adds `pb-tabbar` so content clears
   the fixed tab bar (`--tabbar-height` plus the home-indicator inset).
+- A grid of one column says `grid-cols-1`. Without it the column grows with its
+  longest line, and one long name makes the page wider than the phone.
 - A horizontal rail bleeds to the screen edges with `mx-safe-bleed` +
   `px-safe` + `scroll-px-safe`; use the `Rail` component rather than
-  repeating those.
+  repeating those. A picture at the top of a tab goes under the status bar with
+  `mt-safe-bleed` (see `HomeHero`).
 - Full-height screens use `h-dvh`. Phones in landscape are too short for that:
   the `short:` variant (`max-height: 520px`) lets the page scroll instead.
 - Logical properties only (`ps-`, `pe-`, `ms-`, `me-`, `border-e`, `start-`,
@@ -99,20 +102,55 @@ not to the OS setting. To pin a subtree, put `data-theme="dark"` on it.
   (it moves without fading: a fade would hide the blur until it ends),
   `animate-radar-sweep` and `animate-radar-blip` for the emblem. Easing:
   `--ease-out-quart`; Glassy's own motion uses `--lg-ease-out`.
+- A page opened from another slides over it, going back slides it off, in about
+  0.4 seconds; tabs change with a fade of 0.2 seconds (ADR-032). This happens by
+  itself: a whole page gets no entrance of its own.
 - The droplet (see Glass) is Glassy's spring: it lifts, stretches toward the
   new option and lands with a small bounce. Dialog sheets slide up on open and
   down on close.
 - Colour and opacity transitions are 200 ms.
+- **One moment per screen.** Sections do not fade in one after the other. What
+  moves by itself has a reason, happens once, and is over within five seconds:
+  the lights coming on in the introduction, prices coming into Home's map,
+  small buildings rising from the ground.
+- `WhenSeen` (`shared/ui`) is for that. Styles inside it find `data-seen="no"`
+  while it waits below the screen, and `"yes"` once it comes into view. What is
+  on screen when the page opens has neither and stands complete.
+- Movement that follows the finger is tied to the scroll position in CSS
+  (`animation-timeline`, see `flight.css`), with a way for browsers that lack
+  it. Write `animation-timing-function` and `animation-fill-mode` there: the
+  style compiler loses `both` from a shorthand without a name.
+- Move only `transform` and `opacity`. A `clip-path` may open something small.
 - `prefers-reduced-motion` collapses all animation and transition durations
   globally; the radar is shown still. Scripted scrolling must check the media
-  query itself (see `onboarding-flow.tsx`).
+  query itself (see `src/features/onboarding/lib/fly-to.ts`).
 
 ## Native feel
 
-Set globally in `globals.css`: no tap highlight, `touch-action: manipulation`
-on controls, no document rubber-banding, `viewport-fit=cover`. Keep new screens
-consistent with that: no hover-only affordances, no layout shift when state
-changes (reserve the space, as the onboarding header does for "Skip").
+The app should feel like one made for the phone (ADR-031 to ADR-033). Set
+globally in `globals.css`: no tap highlight, `touch-action: manipulation` on
+controls, no document rubber-banding, `viewport-fit=cover`. In the installed app
+a long press on a control does nothing; texts can still be selected.
+
+| What a finger expects | How |
+| --- | --- |
+| What is pressed gives a little | `pressable` on cards. Rows change their colour (`active:text-primary`), glass buttons do it themselves |
+| A sheet can be pulled down | `DialogSheet` does it. Another panel: `useDragDown`, with `SheetGrabber` at its top |
+| Android's back gesture closes what lies on top | `DialogSheet` does it. Another panel: `useCloseRequest` |
+| The keyboard covers nothing | `DialogSheet` does it. Another panel: `useKeyboardInset` |
+| A short tick in the hand | `tick()`, when something was done or a pull is far enough, and never for decoration. Android only |
+| A page can be passed on | `ShareButton`: the phone's own sheet, or a copied link on a computer |
+| The status bar belongs to the page | By itself. A page that looks the same in both themes puts in `PageEdge` |
+
+Keep new screens consistent with that:
+
+- No hover-only affordances, and a drag or a long press is never the only way.
+- No layout shift when state changes: reserve the space, as the onboarding
+  header does for "Skip".
+- A search or a filter changes its results, not the page. The old results stay,
+  dimmed, until the new ones are there.
+- `standalone:` styles only the installed app. Use it for what a browser does by
+  itself, not for another look.
 
 ## Navigation
 
@@ -123,8 +161,11 @@ changes (reserve the space, as the onboarding header does for "Skip").
   finger can drag the droplet along it. From `lg` it is a vertical capsule on
   the start edge (6rem column) and screens get `lg:ps-24`.
 - A tapped tab shows as current at once, before the route loads, so the
-  droplet moves with the finger. Tapping the current tab scrolls to the top.
-- Detail screens have no tab bar and start with `BackButton`.
+  droplet moves with the finger. Tapping the current tab scrolls to the top; in
+  the installed app a tap at the top asks for the page again.
+- Each tab comes back to the place where it was left.
+- Detail screens have no tab bar and start with `BackButton`. A link that names
+  the page above is a `ParentLink`, so that it goes back instead of further in.
 
 ## Sand is for one thing per screen
 
@@ -143,8 +184,7 @@ because the photo does not change with the theme: labels and round controls
 are clear night glass (`GlassPlate material="photo"`, see Glass below) with
 `text-brand-ivory` and `text-on-photo` (a soft night shadow on the text and
 icons), a scrim is `from-brand-night/90`. The teal dot marks what
-a home looks out on ("Burj Khalifa view"), the same callout the onboarding
-scenes use.
+a home looks out on ("Burj Khalifa view").
 
 - Photo frames set the aspect ratio and a `bg-raised` placeholder: 4:3 for a
   home, 4:5 for an area tile, 16:10 for a project.
@@ -152,7 +192,56 @@ scenes use.
 - Prices are set in the display face (`font-display`), a size up from the
   title, with the rent period in small sans beside them.
 
-## The map and the 3D city
+## Drawn pictures
+
+The pictures of the introduction and of Home are drawn from the app's own data
+(ADR-034, ADR-035); `scripts/pictures/README.md` tells how to draw them again.
+
+- `Picture` (`shared/ui`) shows one in AVIF, or in WebP where AVIF is not known.
+  They are decoration: the words beside them say what they show.
+- Words on a dark picture use the brand colours, over a gradient in
+  `brand-night`. On Home's sky they have a colour of their own (`--sky-ink`):
+  dark by day, ivory at night. Small text keeps 4.5:1, large titles 3:1.
+- Something in the colours of the picture lies behind it (`.home-hero-sky`), so
+  the words are readable before it has loaded.
+- `[data-light]` on `<html>` is the light over Dubai now: `morning`, `day`,
+  `sunset` or `night`. A picture that shows the sky follows it. The status bar
+  takes the colour of that sky while it is at the top of the screen.
+- The introduction is night in both themes: `data-theme="dark"` on the page, and
+  `PageEdge tone="night"`.
+- They carry the credit "© OpenStreetMap contributors", on the picture or, on
+  Home, under "Where this comes from".
+
+## Small drawings of buildings
+
+`BuildingDrawing` (`entities/catalogue`) draws a building from its real outline
+and heights, seen from a little above, as SVG. The height beside it is written
+only when it is recorded. A building without height or floors is a plan on the
+ground, with a dashed edge: never guess a height.
+
+| Token | Dark | Light | Use |
+| --- | --- | --- | --- |
+| `--drawing-wall-0` to `-4` | `#101a2e` to `#4a6089` | `#a99b80` to `#f4eee1` | Walls, from the shade to the light |
+| `--drawing-roof` | `#6a80a8` | `#fffdf7` | Roofs |
+| `--drawing-floors` | sand 62% | bronze 42% | Storeys: lit windows at night, thin joints by day |
+| `--drawing-shadow` | night 55% | brown 16% | Shadow on the ground |
+
+## Colours of prices
+
+`price-color` turns a level from 0 to 1 (`--level`, from `priceLevel`) into
+`--color`; `price-scale` draws the key.
+
+| Token | Dark | Light |
+| --- | --- | --- |
+| `--price-low` | `#24506b` | `#a5dec9` |
+| `--price-mid` | `#4f9a97` | `#3b97b3` |
+| `--price-high` | `#f2d08b` | `#213c86` |
+
+The light ones are the big map's (`--map-price-*`). On night their dark end would
+vanish, so there the highest price is the brightest. A price always stands beside
+its colour as a number.
+
+## The map
 
 **The Map tab is always light** (ADR-013), whatever the app theme: the page
 and the explorer pin `data-theme="light"`, so cards, sheets and controls over
@@ -163,19 +252,24 @@ Map tokens are defined once in `:root`, not per theme:
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--map-land` | `#e9e3d6` | Shown while imagery loads, and as the 3D globe colour |
+| `--map-land` | `#e9e3d6` | Shown while imagery loads |
 | `--map-road` | `#ffffff` | Main roads, at 45% opacity over imagery |
 | `--map-road-major` | `#f4d797` | Motorways |
-| `--map-building` | `#f1ede4` | 3D buildings (82% opacity; 38% while a building is focused) |
+| `--map-building` | `#f1ede4` | 3D buildings, always solid |
+| `--map-sky` / `--map-haze` | `#86b6dc` / `#e6edf0` | The sky at a low camera angle, and the horizon |
+| `--map-sun` | `#fff6e4` | Light on the buildings, from the south-west |
 | `--map-label` / `--map-label-strong` | `#ffffff` | Place names; names over data |
 | `--map-halo` | `#0b1220` | Dark halo so white text reads on any photo |
-| `--map-highlight` | `#f2c66d` | Bright sand that reads on photos: community outlines, listed floors |
+| `--map-highlight` | `#f2c66d` | Bright sand that reads on photos: community outlines, the selected building |
+| `--map-price-low` / `-mid` / `-high` | `#a5dec9` / `#3b97b3` / `#213c86` | Registered price per sq ft, low to high |
+| `--map-view-clear` / `--map-view-unsure` | `#12897d` / `#a7d8d1` | Buildings with the chosen view: clear, not sure |
 
-- **Sand means homes or selection.** Clusters, home pins and the selected
-  building are `--primary`; community outlines and listed floors use the
-  brighter `--map-highlight` because dark sand disappears on imagery.
+- **Sand means homes or selection.** Clusters, home pins and floor bands are
+  `--primary`; community outlines and the selected building use the brighter
+  `--map-highlight`, so a floor band stands out on the building it belongs to.
 - **Teal means places, apartments and "low".** Amenity badges, apartment
-  markers and their view cones, the low end of the density and price ramps.
+  markers and their view cones, buildings with the chosen view, the low end of
+  the density ramp.
   The singled-out apartment's cone switches to bright sand (`--map-highlight`)
   with a white rim; the other cones drop to a faint trace.
 - **Apartments on a building** (ADR-014): a sand band around each listed
@@ -188,12 +282,16 @@ Map tokens are defined once in `:root`, not per theme:
   apartment swings the camera to see its cone side-on, a little from above;
   pressing it moves that apartment to the top of the sheet with "Faces
   north-east, towards Burj Khalifa".
-- Ramps go teal, sand, then deeper sand (`--primary-hover`). Never end a ramp on
+- **Prices go from pale green to deep blue** (ADR-025), never through sand, so a
+  priced building is not mistaken for the selected one. The number is always
+  written on it, so colour is not the only sign.
+- The density ramp goes teal, sand, then deeper sand (`--primary-hover`). Never end a ramp on
   the foreground colour: in the light theme it reads as black blots.
-- Floating controls on the map are clear light glass (`GlassPlate
-  material="control"`, see Glass below), the layers button a round glass
-  button. Buy/Rent sits top start, Map/3D city top end, search and layers above
-  them.
+- Floating controls on the map are light glass on a 75% background-coloured
+  ground, because clear glass cannot be read over dark sea; the layers button is
+  a round glass button. Search and layers on top, then the mode switch and,
+  where it matters, Buy/Rent. The key below them is on sheet glass; on phones
+  its note opens with "About", and the key hides while the sheet is open.
 - The selection sheet is non-modal (the map stays usable), above the tab bar
   on phones, at the start side from `lg`, on sheet glass. Fly-to that opens a
   sheet aims the target above it (`aboveSheet`).
@@ -203,11 +301,28 @@ Map tokens are defined once in `:root`, not per theme:
 - The first view is Downtown Dubai, zoom 15.3, tilted 58° and looking
   north-east. Selecting a building flies to zoom 15.3 at 50° tilt, with the
   target a little above centre so the sheet doesn't hide it.
-- The 3D city is daylight: sky atmosphere, satellite ground, white massing.
+- The building sheet has one main button, full width: "Open in 3D". Details and
+  Creek Harbour are secondary (ADR-024).
 - 3D labels: name on the first line, "N for sale" / "N to rent" on the second.
   Overlapping labels hide; pins stay.
-- Data credits stay visible in both views: a compact attribution control on the
-  2D map and a credits block on the 3D city.
+- Data credits stay visible, in a compact attribution control.
+
+## One building in 3D
+
+`/buildings/[id]/3d` (ADR-022). Its colours are the `--model-*` tokens in
+`globals.css`: the building is the only glass and the only saturated shape,
+everything around it is pale (`around`), without height flat (`flat`). Sand
+marks the chosen floor. View fans and the marks on the floor scale use the
+view colours of the map. Controls float at the edges of the space the panel
+leaves; the building is centred in that space, not on the screen.
+
+## Creek Harbour in 3D
+
+`/districts/creek-harbour` (ADR-023). The colours of its materials are in
+`src/features/district3d/data/looks.ts`, one set for day, sunset and night. Controls float on
+the picture: the light switch has a more solid backing than other glass, so its
+labels stay readable at night. On a phone the panel is under the picture, on a
+wide screen beside it, and the camera keeps the district in the free part.
 
 ## Glass
 
@@ -218,9 +333,9 @@ round buttons on photos. Content stays solid: cards, photos, text blocks, form
 fields.
 
 The material is [Glassy UI](https://glassyui.com/) (copied into
-`src/components/glassyui/`, do not edit) with our colours. Three ways in:
+`src/shared/glassyui/`, do not edit) with our colours. Three ways in:
 
-- **Surfaces**: `GlassPlate` from `components/ui/glass`, placed first inside
+- **Surfaces**: `GlassPlate` from `shared/ui/glass`, placed first inside
   the element that should be glass:
 
   ```tsx
@@ -232,10 +347,10 @@ The material is [Glassy UI](https://glassyui.com/) (copied into
 
 - **Buttons**: `Button` is Glassy's `GlassButton` (see Components). Do not put
   a plate behind a button.
-- **The droplet**: `LiquidGroup` from `components/ui/liquid-group`, for a set
+- **The droplet**: `LiquidGroup` from `shared/ui/liquid-group`, for a set
   where one option is current. Each option spreads `liquidItem(selected)` and
   adds `liquidItemClass`, plus `liquidSelectedClass` when selected (from
-  `lib/liquid`), so its own highlight steps aside once the droplet is ready:
+  `shared/lib/liquid`), so its own highlight steps aside once the droplet is ready:
 
   ```tsx
   <LiquidGroup track draggable className={segmentedListClass}>
@@ -304,6 +419,11 @@ and the navy screens, and can wash out over a very bright photo (dark theme)
 or a very dark patch of map (light glass). Raising `--glass-tint` toward
 ADR-015's values (75% night, 88% white) restores 4.5:1 everywhere.
 
+**A page with pictures puts in `TabBarFade`** (`shared/layout`): under the bar it
+fades into its own colour. On Home the bar's words then keep 4.9:1 and its icons
+4.2:1 at the worst place, in both themes. The chosen tab in the dark theme is
+sand on a lit droplet: 3.4:1 there, and 3.6 to 3.8:1 on pages of text.
+
 Rules:
 
 - The plate goes first inside the element that should be glass. That element
@@ -329,14 +449,18 @@ Rules:
 
 ## Components
 
-Primitives live in `src/components/ui` (see ADR-006 in
+Primitives live in `src/shared/ui` (see ADR-006 in
 [DECISIONS.md](./DECISIONS.md)).
 
 - `GlassPlate`: the glass material behind a floating element (see Glass).
 - `LiquidGroup` + `liquidItem`: the sliding glass droplet over a set of
   options (see Glass).
-- `GlassSwitch` (`components/glassyui/glass-switch`): on/off. Put it inside a
+- `GlassSwitch` (`src/shared/glassyui/glass-switch.tsx`): on/off. Put it inside a
   `<label>` with its text so the whole row is the target.
+- `DialogSheet`: every dialog. A sheet from the bottom edge on phones, a centred
+  panel from `lg`. `quiet` for one that comes by itself.
+- `showNotice()`: one short message above the tab bar, gone after 5 seconds.
+  For more than a sentence, or a choice, use a sheet.
 
 - `chipVariants`: 44 px capsule filter chip, translucent so the droplet shows
   through. Styling only, so it works on a `Link`. Single-choice rows go in a
@@ -345,7 +469,7 @@ Primitives live in `src/components/ui` (see ADR-006 in
   switch (Buy / Rent, Dark / Light) in a `LiquidGroup track draggable`.
   Options are buttons with `aria-pressed` or links with `aria-current`.
 - `Rail` / `RailItem`: swipeable row that becomes a grid on large screens.
-- `Screen`, `ScreenHeader`, `SectionHeader` (`components/layout`): the frame
+- `Screen`, `ScreenHeader`, `SectionHeader` (`src/shared/layout`): the frame
   and headings every tab screen uses. Section headings are
   `font-display text-[1.75rem]`.
 - Cards that open something are an `article` whose title link is stretched over
@@ -353,6 +477,10 @@ Primitives live in `src/components/ui` (see ADR-006 in
   heart) sit above it with `z-10`. Do not nest a button inside a link.
 - Empty states: an icon in a `bg-raised` circle, a display-face line saying
   what is missing, one line saying what to do, and at most one button.
+- Messages that fill the screen (error, offline, not found): `StatusScreen`
+  (`src/shared/layout`). An icon in a bordered `bg-card` circle, a display-face
+  title, one or two plain sentences, and the way on as buttons. While something
+  is tried again the button says so in words.
 - Loading: skeleton blocks in `bg-card` with `animate-pulse`, shaped like what
   replaces them. No spinners.
 
@@ -370,18 +498,10 @@ Primitives live in `src/components/ui` (see ADR-006 in
 
 ## Copy
 
-All user-facing text is in `src/i18n/messages/en.ts`. Plain words, sentence
+All user-facing text is in `src/shared/i18n/messages/en.ts`. Plain words, sentence
 case, no exclamation marks. Say what a control does ("Create account"), not
 what it is. No arrows appended to links, no all-caps labels, no strings of
 facts joined by middle dots. Plurals and other counted text are small functions
 in the message file (`bedrooms(2)`), never string concatenation in a component.
-If something is not built or not real (the live map, payments, sample
-listings), the screen says so plainly.
-
-## Skills
-
-Three design skills are installed in `.claude/skills/` and should be consulted
-before building or reviewing UI: `frontend-design` (direction and distinctive
-visual design), `web-design-guidelines` (interface checklist), `ui-ux-pro-max`
-(mobile and accessibility rules; its pre-delivery checklist is the one used to
-review these screens).
+If something is not built, not known or only estimated (payments, homes for
+sale, a height), the screen says so plainly.

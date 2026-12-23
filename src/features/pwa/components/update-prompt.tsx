@@ -3,9 +3,9 @@
 import { useSerwist } from "@serwist/turbopack/react";
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { GlassPlate } from "@/components/ui/glass";
-import { messages } from "@/i18n";
+import { messages } from "@/shared/i18n";
+import { Button } from "@/shared/ui/button";
+import { GlassPlate } from "@/shared/ui/glass";
 
 /**
  * A new service worker waits instead of taking over mid-session (that would

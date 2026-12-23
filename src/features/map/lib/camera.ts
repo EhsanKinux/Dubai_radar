@@ -1,4 +1,4 @@
-import { localProjection, type LngLat } from "@/lib/geo";
+import { localProjection, type LngLat } from "@/shared/lib/geo";
 
 import { mapConfig } from "../config/map-config";
 import type { MapCamera } from "../types";
@@ -6,8 +6,7 @@ import type { UnitPlacement } from "./unit-geometry";
 
 /**
  * The camera lives in the URL (`?at=lng,lat,zoom,bearing,pitch`) so a view
- * can be shared, survives a reload, and passes between the 2D map and the 3D
- * city.
+ * can be shared and survives a reload.
  */
 export function parseCamera(value: string | null): MapCamera | null {
   if (!value) return null;
@@ -20,7 +19,7 @@ export function parseCamera(value: string | null): MapCamera | null {
     center: [lng, lat],
     zoom: clamp(zoom, mapConfig.minZoom, mapConfig.maxZoom),
     bearing: ((bearing % 360) + 360) % 360,
-    pitch: clamp(pitch, 0, 85),
+    pitch: clamp(pitch, 0, mapConfig.maxPitch),
   };
 }
 
@@ -32,31 +31,9 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-/**
- * Converting between a web-map zoom and a 3D camera distance. At zoom z one
- * 512-pixel tile spans the Earth's circumference / 2^z; a camera with a
- * vertical field of view `fov` sees `viewportHeight` pixels of that from
- * `range` metres away.
- */
+/** At zoom z, one tile spans the Earth's circumference / 2^z. */
 const EARTH_CIRCUMFERENCE_METRES = 40_075_016.686;
 const TILE_SIZE = 512;
-
-function metresPerPixel(zoom: number, latitude: number): number {
-  return (EARTH_CIRCUMFERENCE_METRES * Math.cos((latitude * Math.PI) / 180)) / (TILE_SIZE * 2 ** zoom);
-}
-
-export function zoomToRange(zoom: number, latitude: number, viewportHeight: number, fovRadians: number): number {
-  const visibleMetres = metresPerPixel(zoom, latitude) * viewportHeight;
-  return visibleMetres / 2 / Math.tan(fovRadians / 2);
-}
-
-export function rangeToZoom(range: number, latitude: number, viewportHeight: number, fovRadians: number): number {
-  const visibleMetres = range * 2 * Math.tan(fovRadians / 2);
-  const mpp = visibleMetres / viewportHeight;
-  return Math.log2(
-    (EARTH_CIRCUMFERENCE_METRES * Math.cos((latitude * Math.PI) / 180)) / (TILE_SIZE * mpp),
-  );
-}
 
 /**
  * A tilted camera on a point: what "show me this building" means. Far enough
@@ -109,13 +86,7 @@ function angleBetween(a: number, b: number): number {
   return difference > 180 ? 360 - difference : difference;
 }
 
-/**
- * The same camera with its target moved `metres` towards the viewer, so what
- * it framed rises on screen. The 3D city's equivalent of the 2D map's
- * above-the-sheet offset.
- */
-export function liftAboveSheet(camera: MapCamera, metres: number): MapCamera {
-  const radians = (camera.bearing * Math.PI) / 180;
-  const center = localProjection(camera.center).toLngLat([-Math.sin(radians) * metres, -Math.cos(radians) * metres]);
-  return { ...camera, center };
+/** Metres one CSS pixel covers at the map's centre. Web-map tiles are 512 px. */
+export function metresPerPixel(zoom: number, lat: number): number {
+  return (EARTH_CIRCUMFERENCE_METRES * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
 }

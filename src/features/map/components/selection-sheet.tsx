@@ -1,20 +1,30 @@
 "use client";
 
-import { Box, Eye, X } from "lucide-react";
+import { Box, Building2, Eye, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 
-import { Button } from "@/components/ui/button";
-import { GlassPlate } from "@/components/ui/glass";
-import { PropertyCard } from "@/features/listings/components/property-card";
-import { PropertyRow } from "@/features/listings/components/property-row";
-import { formatFacing } from "@/features/listings/lib/format";
-import type { BuildingSummary, Property, SearchFilters } from "@/features/listings/types";
-import { messages } from "@/i18n";
-import type { LngLat } from "@/lib/geo";
-import { cn } from "@/lib/utils";
+import { BuildingViewsPanel } from "@/entities/catalogue/components/building-views";
+import { isInDistrict } from "@/entities/catalogue/lib/district";
+import { PropertyCard } from "@/entities/listings/components/property-card";
+import { PropertyRow } from "@/entities/listings/components/property-row";
+import { formatFacing } from "@/entities/listings/lib/format";
+import type { Property, SearchFilters } from "@/entities/listings/types";
+import { SaveButton } from "@/entities/saved/components/save-button";
+import { savedMapBuilding } from "@/entities/saved/lib/items";
+import type { MapBuilding, MapPrice } from "@/shared/api/generated/model";
+import { routes } from "@/shared/config/routes";
+import { useCloseRequest } from "@/shared/hooks/use-close-request";
+import { useDragDown } from "@/shared/hooks/use-drag-down";
+import { messages } from "@/shared/i18n";
+import type { LngLat } from "@/shared/lib/geo";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { GlassPlate } from "@/shared/ui/glass";
+import { SheetGrabber } from "@/shared/ui/sheet-grabber";
 
-import { useBuildingProperties, usePropertiesById } from "../hooks/use-map-data";
-import type { MapSelection, MapView } from "../types";
+import { useBuildingProperties, usePropertiesById, type BuildingViewsAnswer } from "../hooks/use-map-data";
+import type { MapSelection } from "../types";
 
 const copy = messages.map.sheet;
 
@@ -101,57 +111,167 @@ function HomesContent({ ids }: { ids: string[] }) {
   );
 }
 
+/** What the building's sides look at, with the floor shared with the map's cones. */
+function ViewsSection({
+  name,
+  views,
+  loading,
+  failed,
+  floor,
+  onFloorChange,
+}: {
+  name: string;
+  views?: BuildingViewsAnswer;
+  loading: boolean;
+  failed: boolean;
+  floor?: number;
+  onFloorChange: (floor: number) => void;
+}) {
+  const viewsCopy = messages.map.buildingViews;
+  return (
+    <section aria-label={viewsCopy.title} className="mt-4 grid gap-2">
+      <p className="text-sm font-semibold text-foreground">{viewsCopy.title}</p>
+      {loading ? (
+        <div role="status" aria-label={viewsCopy.loading} className="h-20 animate-pulse rounded-2xl bg-raised" />
+      ) : failed ? (
+        <p role="alert" className="text-sm text-muted-foreground">{viewsCopy.failed}</p>
+      ) : views === "signed-out" ? (
+        <p className="text-sm text-muted-foreground">{viewsCopy.signIn}</p>
+      ) : views?.views ? (
+        <BuildingViewsPanel
+          name={name}
+          outline={views.outline}
+          views={views.views}
+          floor={floor}
+          onFloorChange={onFloorChange}
+          compact
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">{viewsCopy.none}</p>
+      )}
+    </section>
+  );
+}
+
+const number = new Intl.NumberFormat("en-AE", { maximumFractionDigits: 0 });
+
+/** Its registered prices, as the map colours them. */
+function Prices({ building }: { building: MapBuilding }) {
+  const lines = (["buy", "rent"] as const).flatMap((purpose) => {
+    const price: MapPrice | null | undefined = building[purpose];
+    return price ? [{ purpose, text: copy.price[purpose](number.format(price.aedPerSqft), price.recordCount) }] : [];
+  });
+  if (lines.length === 0) return null;
+  return (
+    <ul className="mt-1 text-sm text-muted-foreground">
+      {lines.map(({ purpose, text }) => (
+        <li key={purpose}>{text}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** Taller than any real storey: the floor count belongs to something else. */
+const MAX_STOREY_METRES = 12;
+
 function BuildingContent({
   building,
+  loading,
   heightMetres,
   location,
   filters,
-  view,
   focusHomeId,
   onFocusHome,
-  onViewIn3d,
+  views,
+  viewsLoading,
+  viewsFailed,
+  viewFloor,
+  onViewFloorChange,
 }: {
-  building?: BuildingSummary;
+  building?: MapBuilding;
+  /** Still looking up which building this is. */
+  loading: boolean;
   heightMetres?: number;
-  location: LngLat;
+  location?: LngLat;
   filters: SearchFilters;
-  view: MapView;
   focusHomeId?: string;
   onFocusHome: (propertyId: string) => void;
-  onViewIn3d: (location: LngLat, heightMetres?: number) => void;
+  views?: BuildingViewsAnswer;
+  viewsLoading: boolean;
+  viewsFailed: boolean;
+  viewFloor?: number;
+  onViewFloorChange: (floor: number) => void;
 }) {
   const { data, isPending } = useBuildingProperties(building?.id, filters);
   const focused = data?.find((property) => property.id === focusHomeId);
   const others = focused ? data?.filter((property) => property.id !== focused.id) : data;
+  // A podium's floor count is sometimes recorded for the whole tower: the
+  // calculated floors win, and a count that contradicts the height is left out.
+  const known = views && views !== "signed-out" ? views.views?.floors : undefined;
+  const recorded = building?.floors && (heightMetres ?? 0) / building.floors <= MAX_STOREY_METRES ? building.floors : undefined;
+  const floors = known ?? recorded;
   const facts = [
     building?.areaName,
-    building ? copy.floors(building.floors) : undefined,
+    floors ? copy.floors(floors) : undefined,
     heightMetres ? copy.height(heightMetres) : undefined,
   ].filter(Boolean);
 
+  if (loading) return <Loading />;
   return (
     <>
-      <h2 className="font-display text-[1.75rem] leading-tight text-foreground">
-        {building?.name ?? copy.building}
-      </h2>
-      {facts.length > 0 ? <p className="mt-1 text-sm text-muted-foreground">{facts.join(", ")}</p> : null}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-display text-[1.75rem] leading-tight text-foreground">
+            {building?.name ?? copy.building}
+          </h2>
+          {facts.length > 0 ? <p className="mt-1 text-sm text-muted-foreground">{facts.join(", ")}</p> : null}
+        </div>
+        {building ? <SaveButton item={savedMapBuilding(building)} className="-mt-1" /> : null}
+      </div>
+      {building ? <Prices building={building} /> : null}
 
-      {view === "map" ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="mt-3"
-          onClick={() => onViewIn3d(location, heightMetres ?? building?.heightMetres)}
-        >
-          <Box />
-          {copy.viewIn3d}
-        </Button>
+      <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
+        {/* The main way on: every building we know has a 3D page (ADR-024). */}
+        {building ? (
+          <Button asChild className="w-full">
+            <Link href={routes.building3d(building.id, viewFloor)}>
+              <Box />
+              {messages.building3d.open}
+            </Link>
+          </Button>
+        ) : null}
+        {building ? (
+          <Button asChild variant="secondary" size="sm">
+            <Link href={routes.building(building.id)}>
+              <Building2 />
+              {copy.buildingPage}
+            </Link>
+          </Button>
+        ) : null}
+        {location && isInDistrict(location) ? (
+          <Button asChild variant="secondary" size="sm">
+            <Link href={routes.creekHarbour(building?.id)}>
+              <Building2 />
+              {messages.district3d.open}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+
+      {building ? (
+        <ViewsSection
+          name={building.name}
+          views={views}
+          loading={viewsLoading}
+          failed={viewsFailed}
+          floor={viewFloor}
+          onFloorChange={onViewFloorChange}
+        />
       ) : null}
 
       <div className="mt-4">
         {!building ? (
-          <p className="text-sm text-pretty text-muted-foreground">{copy.noHomes}</p>
+          <p className="text-sm text-pretty text-muted-foreground">{copy.unnamed}</p>
         ) : isPending ? (
           <Loading />
         ) : data && data.length > 0 ? (
@@ -168,7 +288,7 @@ function BuildingContent({
           </>
         ) : (
           <p className="text-sm text-pretty text-muted-foreground">
-            {building.homeCount > 0 ? copy.noMatches : copy.noHomes}
+            {filters.type || filters.bedrooms !== undefined ? copy.noMatches : copy.noHomes}
           </p>
         )}
       </div>
@@ -177,29 +297,42 @@ function BuildingContent({
 }
 
 /**
- * What was tapped on the map or in the 3D city: one home, a group of homes,
- * or a building. Non-modal, so the map stays usable behind it.
+ * What was tapped on the map: one home, a group of homes, or a building.
+ * Non-modal, so the map stays usable behind it. A pull down, Android's back
+ * gesture and Esc close it, like the button.
  */
 export function SelectionSheet({
   selection,
-  buildings,
+  building,
+  buildingLoading,
   filters,
-  view,
   onClose,
   onFocusHome,
-  onViewIn3d,
+  views,
+  viewsLoading = false,
+  viewsFailed = false,
+  viewFloor,
+  onViewFloorChange = () => {},
   className,
 }: {
   selection: MapSelection;
-  buildings: BuildingSummary[];
+  /** The selected building; none when we know no name for it. */
+  building?: MapBuilding;
+  buildingLoading: boolean;
   filters: SearchFilters;
-  view: MapView;
   onClose: () => void;
   onFocusHome: (propertyId: string) => void;
-  onViewIn3d: (location: LngLat, heightMetres?: number) => void;
+  views?: BuildingViewsAnswer;
+  viewsLoading?: boolean;
+  viewsFailed?: boolean;
+  viewFloor?: number;
+  onViewFloorChange?: (floor: number) => void;
   className?: string;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  useDragDown(panelRef, onClose, { leave: true });
+  useCloseRequest(onClose);
   const focusHomeId = selection.kind === "building" ? selection.focusHomeId : undefined;
 
   // Singling out an apartment moves it to the top of the sheet; show it.
@@ -213,12 +346,14 @@ export function SelectionSheet({
   // glass stays put while the list scrolls inside it.
   return (
     <div
+      ref={panelRef}
       className={cn(
         "pointer-events-auto relative isolate animate-rise-glass rounded-3xl shadow-2xl shadow-black/30",
         className,
       )}
     >
       <GlassPlate material="sheet" />
+      <SheetGrabber className="absolute inset-x-0 top-1.5 z-10" />
       <section
         ref={sheetRef}
         aria-label={copy.building}
@@ -247,14 +382,18 @@ export function SelectionSheet({
         ) : (
           <div className="pe-10">
             <BuildingContent
-              building={buildings.find((building) => building.id === selection.buildingId)}
+              building={building}
+              loading={buildingLoading}
               heightMetres={selection.heightMetres}
-              location={selection.location}
+              location={selection.location ?? (building?.location as LngLat | undefined)}
               filters={filters}
-              view={view}
               focusHomeId={selection.focusHomeId}
               onFocusHome={onFocusHome}
-              onViewIn3d={onViewIn3d}
+              views={views}
+              viewsLoading={viewsLoading}
+              viewsFailed={viewsFailed}
+              viewFloor={viewFloor}
+              onViewFloorChange={onViewFloorChange}
             />
           </div>
         )}

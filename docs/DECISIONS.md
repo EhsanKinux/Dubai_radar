@@ -3,10 +3,17 @@
 Short records of decisions that are not obvious from the code. Add a new record
 when a decision changes; do not rewrite history. Product context lives in
 [PRODUCT_BRIEF.md](./PRODUCT_BRIEF.md), visual rules in
-[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).
+[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md), and how the app works today in
+[ARCHITECTURE.md](./ARCHITECTURE.md).
 
-Status of the project at the time of writing: frontend only. There is no backend
-yet, so anything that needs one sits behind an interface with a mock adapter.
+Records before ADR-027 name files where they were then. Today `src/components`,
+`src/config`, `src/i18n`, `src/hooks` and `src/lib` are in `src/shared`, and
+the data parts of `features/auth`, `saved`, `catalogue` and `listings` are in
+`src/entities`.
+
+Records before ADR-017 were written while there was no backend, with invented
+data behind each interface. Since ADR-018 the accounts are real, and since
+ADR-020 all data is.
 
 ---
 
@@ -149,6 +156,9 @@ which is the right scope for an introduction.
 ---
 
 ## ADR-004 · Auth: service interface, mock adapter, JWT cookie session
+
+**Superseded by ADR-018** (2026-12-19): the mock and the JWT are gone; the
+backend owns accounts and sessions. Kept for history.
 
 **Decision.**
 
@@ -429,6 +439,10 @@ keyboard access to individual markers beyond the list in Search.
 ---
 
 ## ADR-012 · The 3D city: CesiumJS behind a data-provider adapter
+
+> **Superseded by ADR-024 (2026-12-21):** the 3D city is removed. Kept for its
+> research into 3D data providers. What later decisions say about the 3D city
+> no longer applies.
 
 **Context.** Realistic 3D Dubai data is not free. The options, as of
 2026-11:
@@ -820,3 +834,561 @@ change and heavier on phones).
 
 **Not done.** Text inputs (the search fields, forms) are unchanged; Glassy's
 input was not adopted. Cards stay solid.
+
+## ADR-017 · Backend in Rust, called by the Next.js server through Orval
+
+**Status.** 2026-12-19. The architect recommended NestJS (TypeScript: shared
+Zod schemas, official payment SDKs, faster iteration). The founder chose Rust
+for safety, speed and scalability, and approved the backend plan with every
+recommended option. The schema and the backend's own decisions (BE-001 onwards)
+live in its repository, `dubai_radar_backend`.
+
+**Decision.**
+
+- **Stack.** Rust, Axum, Tokio, PostgreSQL + PostGIS, SQLx (compile-time
+  checked SQL), Redis for rate limits and caches, a PostgreSQL job queue run by
+  a worker. OpenAPI 3.1 generated from the Rust handlers (utoipa), browsable at
+  `/docs` (Scalar).
+- **Own repository** (`dubai_radar_backend`), which commits `openapi.json`.
+- **Only the Next.js server calls the backend.** Services stay server-only
+  (ADR-008); Client Components keep using our `/api/*` routes. Every call goes
+  through `src/lib/api/fetcher.ts` (server-only), which adds
+  `X-Internal-Key`. From Phase 1 it also sends the end user's IP
+  (`X-Client-IP`) and the session as `Authorization: Bearer`.
+- **Sessions (from Phase 1).** The backend issues an opaque, revocable session
+  token; this app keeps it in the existing `dr_session` cookie in place of
+  today's self-signed JWT (ADR-004).
+- **Generated client.** `npm run api:generate` runs Orval on
+  `../dubai_radar_backend/openapi.json` (or `DR_OPENAPI`) into
+  `src/lib/api/generated/` (committed, not edited, not linted). Each function
+  returns `{ data, status, headers }`; every non-success status is typed as the
+  backend's RFC 9457 `ProblemDetails` with a stable `code`.
+- **Mocks are replaced phase by phase.** `HttpAuthService`,
+  `HttpListingsService`, `HttpPlacesService` will implement the existing
+  interfaces; each `services/index.ts` picks HTTP or mock from an environment
+  variable, so UI work without a backend still runs on the mocks.
+
+**Environment.** `DR_API_URL` and `DR_INTERNAL_API_KEY` (server-only).
+
+**Phase 0 (this record).** Orval and the fetcher are set up and the client is
+generated for the backend's system endpoints. Nothing in the app calls it yet,
+so behaviour is unchanged.
+
+**Phase 1 update (2026-12-19).** Auth uses the backend; see ADR-018. Auth has
+no mock fallback, which departs from the "HTTP or mock" switch above:
+sessions, email links and Google cannot be faked usefully, and a fallback
+would let a misconfigured deployment accept fake accounts. Listings and
+places keep their mocks until their phases.
+
+---
+
+## ADR-018 · Real accounts: phone at sign-up, members-only pages
+
+**Status.** 2026-12-19, Phase 1. Founder's decisions; backend records
+BE-009…BE-016.
+
+**Decision.**
+
+- **Sign-up** asks for full name, email, password and a UAE mobile number
+  (050/052/054/055/056/058, any common format, stored `+9715XXXXXXXX`, one
+  account per number, no SMS). The profile shows it as `+971 50 123 4567`.
+  `lib/uae-phone.ts` mirrors the backend's rules so the form checks first.
+- **Email: use now, confirm later.** The person is signed in at once; a
+  confirmation link is emailed; the profile shows "Not confirmed yet" with a
+  resend button. `/verify-email` confirms on a button press, never on load.
+- **Google.** "Continue with Google" is a form POST to
+  `/api/auth/google/start` (so a typed phone never lands in a URL). On
+  sign-up it proceeds only with a valid phone. State and PKCE verifier wait in
+  the httpOnly `dr_google_flow` cookie; `/api/auth/google/callback` checks
+  state, then signs in, or sends a new person to `/sign-up/phone`
+  (`dr_google_signup` cookie, 30 minutes). Without Google credentials on the
+  backend the button reports "unavailable".
+- **Passwords**: `/forgot-password` (same answer whether or not the account
+  exists) and `/reset-password` (signs out everywhere). Pages that read a
+  token from the URL set `referrer: no-referrer` and strip the token from
+  the address bar once read.
+- **Session.** `dr_session` holds the backend's opaque token (httpOnly,
+  `sameSite=lax`, `secure` in production, 90 days; the backend expires it
+  after 30 idle days). `getCurrentUser()` asks `/v1/me` once per request
+  (React `cache`). Profile offers "Sign out" and "Sign out of all devices".
+- **Members-only pages**: Saved, Profile, property pages (`/properties/*`)
+  and Plus (`membersOnlyRoutes`). Home, map, search and welcome stay public.
+  `proxy.ts` sends visitors without the cookie to `/sign-up?gate=1` and
+  remembers the page (`dr_return_to`, only paths under `membersOnlyRoutes`
+  are honoured). Each gated page renders `AuthGate` in `<Suspense>`, which
+  asks the backend; a dead cookie goes through `/api/auth/session-ended`
+  (clears it) to sign-in. After sign-in or sign-up the person lands back on
+  the page they wanted.
+- **Errors.** Backend problem codes map to copy in `fromProblem()`
+  (`actions.ts`); Google failures arrive as `?error=` and show through
+  `AuthNotice`.
+
+**Environment.** `DR_API_URL`, `DR_INTERNAL_API_KEY` (required);
+`NEXT_PUBLIC_SITE_URL` builds the Google redirect, which must be listed in
+the backend's `GOOGLE_REDIRECT_URIS`. `SESSION_SECRET` and `MOCK_AUTH_*` are
+gone, and so is the `jose` dependency.
+
+**Consequences.** The app needs the backend running to sign anyone in.
+Saved homes are still kept in the browser; they move to the account in
+Phase 2.
+
+---
+
+## ADR-019 · The person's own account: edit, security, sign-out
+
+**Status.** 2026-12-19, backend Phase 2. Founder's decisions; backend
+records BE-017…BE-021.
+
+**Decision.**
+
+- **Edit profile.** "Edit" on the account card opens a sheet with name and
+  mobile. The name saves freely; changing the mobile shows a "Current
+  password" field (not for Google-only accounts). A number another account
+  uses is refused. The account's email gets a notice of a new number.
+- **Sign-in and security** on Profile: change email (link to the new
+  address; the old one stays until it is opened, and Profile shows the
+  pending address), change or add a password (other devices are signed
+  out), Devices (`/profile/devices`: "Chrome on Windows", last active, sign
+  out any other device), Download my data (`/api/account/export`, a JSON
+  file), Delete account (password plus typing DELETE; removed at once).
+  `/confirm-email` finishes an email change on a button press.
+- **Sign-out.** Both buttons ask first ("Sign out?" / "Sign out
+  everywhere?"). Then the session ends at the backend, the cookie goes, the
+  device's private data and caches are wiped, and the app does a full load
+  of Home (`window.location.replace`) showing "You're signed out." A full
+  load replaces the page in history, so neither Back nor a tab can show the
+  account again. Deletion ends the same way with "Your account was
+  deleted.", and wipes the device only after the backend confirms.
+- **Notices.** `FlashNotice` in the app shell shows `?notice=` messages on
+  the glass overlay material, removes the parameter at once and fades after
+  5 seconds.
+- **Code.** `features/account/` (service, actions, schemas, components);
+  backend problem codes map to copy in `features/auth/lib/action-errors.ts`,
+  shared with auth. The proxy matcher covers `/profile/:path*`.
+
+**Consequences.** Saved homes are still kept per device (Phase 6 moves them
+to the account; until then deletion and export do not include them).
+
+## ADR-020 · Real catalogue: buildings, communities and market data
+
+- **Status:** accepted, 2026-12-20 (backend BE-022 to BE-026).
+- Screens read the catalogue API through `features/catalogue` (server-only
+  service over the Orval client). Building pages (`/buildings/<slug>`,
+  members only) replace property pages; Home leads with recent sales,
+  buildings and communities; Search finds every named building by name,
+  community and kind with a plain GET form; the Map gets real communities,
+  buildings and places through `lib/map-adapter.ts`.
+- No sample or invented figures anywhere. Where there is no data the screen
+  says so ("No registered sales yet"). Map types allow a building without
+  floors, height or outline; apartments are placed only on real walls.
+- `ListingsService` now covers live ads only and answers empty
+  (`no-listings-service.ts`) until agency feeds and paid listings arrive.
+- Open-data credits ("© OpenStreetMap contributors", Wikidata) show with
+  the last update date on Home and on each building page.
+
+## ADR-021 · Views per building side, and search filters
+
+- **Status:** accepted, 2026-12-21 (backend BE-029 to BE-031).
+- **Views.** A building page and the map sheet show what each side looks at
+  from a chosen floor (`building-views.tsx`, `lib/views.ts`). On the 2D map
+  and in the 3D city each side that sees something gets a cone. Cones and the
+  compass share one colour per kind: sea, water, park, landmark. A view we are
+  sure of decides the colour before one we are not. Apartment cones (ADR-014)
+  still win when a building has listed apartments.
+- **Wording.** Always "calculated", and per side, never per apartment. A view
+  that is not sure reads "From floor N or higher" with the number of buildings
+  of unknown height on the way. A failed request says so; it never reads as
+  "no views".
+- **Members only.** Views come with the building page's data, so on the map
+  they need a session (`/api/buildings/[id]/views`).
+- **Search.** Still a plain GET form that works without script; the field adds
+  suggestions (ARIA combobox) once script loads. The form is keyed by its URL,
+  so "Clear" resets every field. "Search this area" on the map opens Search
+  with the visible box.
+
+## ADR-022 · A page for one building in 3D
+
+- **Status:** accepted, 2026-12-21 (backend BE-032). Look, surroundings,
+  features and access were chosen by the founder.
+- **Where.** `/buildings/[id]/3d`, not a layer of the map: one building fills
+  the screen, with its facts beside it (under it on a phone). `?floor=` opens
+  it at a floor. The map's own button is now "3D city".
+- **How.** three.js with React Three Fiber (named in the brief), loaded only
+  on this page. No drei: its environment maps come from a CDN. The sky and the
+  reflections are made in code. three.js objects are changed only in classes
+  in `building3d/lib/`; components pass them values. Frames are drawn on
+  demand, not all the time.
+- **Honest by design.** Shapes, heights and floors are recorded data. The
+  glass is illustrative and marked so. No rooms, balconies or apartments. No
+  height, no model.
+- **Neighbours** in front of the building are cut off below the line of sight
+  to its foot, shadow included, and whole again when looking out of a window.
+- **Everything in the picture is also in the panel**, as text: the canvas is
+  one image to a screen reader. The floor scale is a real range input.
+- **Light theme only**, like the map.
+- **Access.** Any member. The paid limit of the brief (section 5) comes with
+  plans.
+
+## ADR-023 · Creek Harbour in 3D
+
+- **Status:** accepted, 2026-12-21. The founder chose the look (built by hand
+  after five pictures of the master plan), the whole skyline including what is
+  not built, the area (the island and Creek Beach), and a page of its own.
+- **Where.** `/districts/creek-harbour`, members only. The map and the 3D city
+  offer it when the camera is over the district, and so do the map sheet and
+  the page of a building there. `?building=` opens it at a building.
+- **Three kinds of building**, named in the panel when one is tapped.
+  *Recorded*: outline and height from OpenStreetMap. *Approximate*: stands, but
+  placed by eye (Creek Beach, the lagoons, the marina hotel); no height is
+  given. *Planned*: from the master plan; no height is given, and the design
+  can change. A note says the page shows the full plan.
+- **Files.** `npm run data:district` writes the recorded part
+  (`data/creek-harbour.json`). Everything placed by hand is in
+  `data/artwork.ts`, never mixed in. Materials are in `data/looks.ts`: they are
+  colours of things, not of the interface, so they are not design tokens.
+- **No developer names or signs** on the buildings, and the pictures are not
+  shipped: we have no licence for either.
+- **Light.** Day, sunset and night. Opens in daylight.
+- **Moving about** (2026-12-21, the founder's choice). A drag with the mouse or
+  one finger moves over the district. A Move / Turn switch makes the same drag
+  turn it, for people without a second button or finger free; the right button
+  and two fingers always turn. Zoom goes to the pointer, a touch ends a flight,
+  and a north button turns back. The camera stays over the model.
+- **Light-weight.** No downloaded models or textures: shapes and windows are
+  made in code, in few meshes. Frames are drawn on demand; the water moves for
+  a short while after the last touch, and not at all with reduced motion. A
+  device that cannot keep up gets fewer pixels, then no reflections of the city.
+- **The 3D city** (removed since, ADR-024) stopped west of the district. Its recorded towers
+  are now in it, in the city's plain style, without planned or estimated ones
+  (`scripts/add-district-to-city.mjs`, run by both data scripts).
+
+## ADR-024 · One map in 3D, and a 3D page for every building
+
+- **Status:** accepted, 2026-12-21 (backend BE-033). Supersedes ADR-012. The
+  founder asked to drop the "3D city" button, because each building gets its
+  own 3D page, and chose the four points below.
+- **One map.** The Map tab has no second view. It takes over what was good in
+  the 3D city: solid buildings lit by an afternoon sun, a blue sky with haze
+  at the horizon, and a camera that goes down to 82° (75° before). Old
+  `?view=city` links open the map.
+- **Tap a building: its sheet first.** Name, facts and views, with one main
+  button, "Open in 3D". The map stays where it is.
+- **Every building has a 3D page.** Without a recorded height it shows the
+  ground outline in sand among its neighbours, with "Height not recorded yet",
+  and no floors or views. Without an outline either, a mark shows the place.
+  Heights are never guessed.
+- **Removed:** `city3d/`, the `cesium` package and its 14 MB of files, the city
+  data and its scripts, the 3D provider settings. Realistic licensed city data
+  (Google 3D Tiles, Cesium ion) is no longer planned; it would need a new
+  decision.
+- **The chosen building is lit whole**, in bright sand, with its floor band
+  darker. A band alone was lost once buildings became solid.
+- **Which building was tapped** is worked out from the camera's line of sight
+  (`map/lib/pick-building.ts`). MapLibre's own answer was wrong in two ways:
+  tiles merge neighbours of the same height into one shape (a third of the
+  shapes Downtown), and at low angles it reports buildings that are not under
+  the finger. A tap takes a name only from the same mapped shape or its
+  podium; before, an unnamed tower took the nearest name within 60 m.
+- **A floor count that contradicts the height is not shown** on the sheet: a
+  tower's podium is sometimes recorded under the tower's name.
+
+## ADR-025 · The map draws from vector tiles, and shows prices and views
+
+- **Status:** accepted, 2026-12-21 (backend BE-034). The founder chose the four
+  points marked (F).
+- **Tiles.** Communities, buildings, places and homes are vector tiles from our
+  API, passed on by `/api/map/tiles`. The page itself only gets the communities
+  to fly to and a summary of what there is. Tiles are sent uncompressed:
+  Next.js drops a `Content-Encoding` set by a route. The CDN compresses them.
+- **Modes sit on the map**, not in the layers sheet: Map, Prices, Views.
+- **Prices (F):** communities when zoomed out, single buildings when zoomed in.
+  Paler means fewer than 5 records; without records there is no colour. No
+  hexagon grid: it would colour streets and sand where nothing was sold.
+- **Views (F):** the chosen view lights up every building that has it, and
+  "not sure" has its own, paler colour.
+- **Lit buildings keep their real shape.** The tiles say which buildings are
+  lit; the shapes drawn are the basemap's (`map/lib/lit-buildings.ts`).
+- **Only modes with data (F).** Homes and Density appear when the first home is
+  listed (`modesFor`); a device that had chosen one falls back until then.
+- **Which building was tapped:** the shape under the finger comes from the
+  camera (ADR-024), its name from the backend.
+- **Search on the map** is the backend's, places included. The list built in
+  the browser is gone.
+- **Own colours for data** (`--map-price-*`, `--map-view-*`): the theme's teal,
+  sand and deep sand are too close to each other, and sand means selection.
+- **Controls over the map have a light ground** under the glass: clear glass
+  could not be read over dark sea.
+
+## ADR-026 · Saved buildings and homes belong to the account
+
+- **Status:** accepted, 2026-12-21 (backend BE-035). The founder chose
+  buildings and homes, not homes only. Replaces the saved part of ADR-002.
+- **The account holds the list; the device keeps a copy** in IndexedDB
+  (`savedItems`) and shows only that. A heart changes the device at once and
+  queues the change (`savedChanges`); `features/saved/lib/sync.ts` sends the
+  queue to `/api/saved` and takes over the answer, which is the whole list.
+- **When it syncs:** at the start, after signing in, a moment after a change,
+  when the connection returns, on coming back to the app after a minute, and on
+  opening the Saved tab. Failed sends are tried again every 30 seconds.
+- **Visitors can save.** Their list waits on the device and joins the account
+  they sign in to. `/api/saved` answers `signed-out` with status 200, because
+  for a visitor that is not an error.
+- **Whose list it is** is kept beside it (`savedOwner`). If someone else signs
+  in, the old list is removed first. If the session ended elsewhere, the
+  account's list leaves the device and only unsent changes stay.
+- **Signing out** sends what waits first, and warns once if it cannot.
+- **No TanStack Query here:** Dexie's `liveQuery` feeds one small store, so
+  hearts agree in every tab and each redraws alone (`useIsSaved`).
+- **Database version 2** moves homes saved by version 1 into the new tables.
+- **Recently viewed homes stay on the device only:** the account does not need
+  to know what someone looked at.
+- **Cards with a heart are not one big link:** a button may not sit inside a
+  link. The title's link is stretched over the card and the heart lies above.
+
+## ADR-027 · Four layers, checked by the linter, and lighter pages
+
+- **Status:** accepted, 2026-12-22 (backend BE-036). The founder chose both
+  the new folders and the lighter pages. Replaces the layout of ADR-001.
+- **Layers:** `app` → `features` → `entities` → `shared`. Each uses only what is
+  below it. The idea is that of bulletproof-react and Feature-Sliced Design,
+  with their extra layers left out.
+- **`entities`** are what the app knows, with no screen of their own: `saved`,
+  and above it `session`, `catalogue` and `listings`. Before, features imported
+  each other's data, partly in circles.
+- **Checked, not hoped for:** `import/no-restricted-paths` in
+  `eslint.config.mjs` holds the layers, `scripts/check-cycles.mjs` finds
+  circles. ESLint's own `import/no-cycle` took 40 seconds, the script takes one.
+- **The saved list loads after the page.** Its code (Dexie, Zod and the
+  exchange with the account) was part of every page. `lib/store.ts` and
+  `lib/commands.ts` load it with `import()`; the Saved tab still has it at once.
+- **Glass styles are trimmed while building.** `liquid.css` styles all of Glassy
+  UI's components and the app uses a few. `scripts/trim-glass-css.mjs`, a
+  Turbopack loader, drops rules that need a class no source file mentions. The
+  copied file is untouched, so re-installing works as before.
+- **Less to load, gzipped:** JavaScript of Home 253 → 189 KB, Search
+  257 → 193, Map 284 → 252, sign-in 269 → 236; styles of every page
+  30 → 21 KB. The Map and the forms still need Zod at once.
+- **Nothing looks different.** The computed styles, places and text of every
+  element were compared between the builds before and after, dark and light, on
+  12 pages, with dialogs, sheets and messages open.
+
+## ADR-028 · Documentation for developers and partners
+
+- **Status:** accepted, 2026-12-23 (backend BE-037). The founder chose the
+  readers, the licence, the contact and the pictures.
+- **Readers:** developers and partners. The README opens with what the app is,
+  what is real in it and what comes next. Set-up and guides follow.
+- **Licence:** all rights reserved, copyright "Dubai Radar". Libraries, fonts,
+  map data and imagery keep their own licences.
+- **Contact:** the owner of the repository on GitHub. No email address is
+  written down.
+- **Pictures** come from the running app with its real data, in `docs/images/`.
+  Next to them stand the credits that the map requires.
+- **One subject has one place**, and other pages link to it. `docs/README.md`
+  lists them all. Guides describe today and change together with the code; this
+  file describes the day each decision was written.
+- **Limits are written down, too:** what does not work without a connection
+  after a cold start, and that there are no automated tests yet.
+
+## ADR-029 · Our own error page, and tabs that open without a connection
+
+- **Status:** accepted, 2026-12-23 (backend BE-038). Small problems that writing the
+  documentation brought up; the founder asked to have them fixed before Phase 7.
+- **Error pages.** Without an answer from the backend, people saw the plain page of
+  Next.js. Now each tab has our message and keeps its tab bar, and every other page has
+  the message with a way to Home. `global-error.tsx` covers a failure of the app's frame
+  itself, so it uses neither providers nor glass. "Not found" and "offline" are the same
+  screen, `StatusScreen`.
+- **Tabs after a start without a connection.** Next.js holds a navigation until the
+  connection is back. After such a start it has nothing in memory, so tapping a tab did
+  nothing. Now the tab opens as a whole page after 300 ms, and the service worker answers
+  with its copy or with `/~offline`. Other links are still held, as ADR-002 describes, and
+  so is everything while the connection drops in an open app.
+- **Copies of tabs.** The service worker sees only pages that are loaded as a whole
+  (ADR-002), and moving between tabs is not one. So the app asks for a copy itself: of a
+  tab that stays open for 3 seconds, at most once an hour. For the server that is one more
+  page for each tab and hour, 20 to 60 KB. Rejected: copying every page that was visited
+  (Serwist's `cacheOnNavigation`), and all five tabs whether they were opened or not.
+- **Copies go** on signing in, signing out and deleting the account, as before, and now
+  also with a new version of the app. A copy names the script files of its version, and
+  without them it stayed behind the splash screen (tried out).
+- **`/~offline` opens the wanted page by itself** once the connection is back, as the
+  message at the top promises.
+- **"Biggest sales, last 30 days".** The list on Home said "this month".
+- **Found, not changed: the page a visitor wanted.** Next.js asks for the links on the
+  screen in advance, and for a visitor each such request overwrites `dr_return_to`. So
+  after signing up, someone who tapped Saved may land on Profile or on a building. It shows
+  only in the production build. Leaving these requests out of `proxy.ts` makes it worse:
+  the browser then keeps the answer "session ended" for the page and uses it after the
+  sign-up, which ends the new session. The wanted page has to travel in the address.
+  Done in ADR-030.
+
+## ADR-030 · The page a visitor wanted travels in the address
+
+- **Status:** accepted, 2026-12-23. The founder asked to have the fault at the end of
+  ADR-029 fixed. Replaces the cookie that `proxy.ts` wrote (ADR-018).
+- **The address says it:** `/sign-up?gate=1&next=/saved`. Neither the proxy nor
+  `session-ended` writes a cookie for it any more, so a link that Next.js asks for in
+  advance changes nothing. The sign-in pages themselves put the page into `dr_return_to`,
+  for 30 minutes, because the way there can lead through Google, or through an email about
+  a forgotten password.
+- **Anyone can write such an address,** so `safeReturnTo` reads it as a browser does and
+  checks it then. Only members-only pages of this app pass. `/saved/..//elsewhere.com`
+  begins like one of them and leads to another website.
+- **`session-ended` asks the backend once more** before it removes the session. The browser
+  can remember this redirect from before someone signed in, and a link from elsewhere can
+  lead to it. Neither may sign anyone out.
+- **Found on the way, and fixed.** With a proxy in front of the app, "Continue with Google"
+  was refused (403), and "Download my data" led to the server's inner address once the
+  session had ended.
+- **Tried in a browser:** 15 ways to arrive at signing in or up, and 21 crafted addresses.
+
+## ADR-031 · Installing: suggested after real use, possible at any time
+
+- **Status:** accepted, 2026-12-23. The founder asked for a professional way to install the
+  app and chose the moment. Replaces the card that stood on Home and Profile from the first
+  visit on.
+- **When.** A sheet opens by itself once someone has saved something, or when they come back
+  on another day. Only on pages to read, and only where nothing else is going on: not over
+  the map or a 3D page, not over another sheet, not while someone types, not without a
+  connection. Once in a sitting at most, and not for 30 days after it was closed. Members
+  always find "Install the app" in Profile.
+- **Each browser has its own way** (`install-way.ts`). Where the browser has a dialog of its
+  own, the button opens it. Elsewhere the sheet gives the steps in that browser's words. A
+  browser inside another app cannot install anything, and the sheet says how to get out of
+  it. The sheet comes by itself only where the way is short: with a dialog, in Safari, and in
+  Chrome on an iPhone.
+- **The manifest** now has icons for round masks and for one colour, shortcuts to Search,
+  Map and Saved behind a long press, and pictures for the browser's install window. An
+  address opens in the window that is already there (`launch_handler`).
+- **The status bar takes the colour of the page below it** (`followThemeColor`), and is light
+  on the map and the 3D pages. Before, the page lay under a white clock
+  (`black-translucent`), which nobody could read in the light theme, and which has open
+  faults in Safari (WebKit bug 301994, for one). iOS reads this setting when the app is
+  added: whoever has it on the home screen already must add it again.
+- **Launch pictures for iPhone and iPad.** Without one, iOS shows an empty screen while the
+  app starts. `npm run icons` draws one for each screen size, and the boot script names the
+  one that fits.
+- **The installed app looks after itself.** It stays open for days and has no reload button.
+  After an hour out of sight it asks for fresh data and for a newer version of itself. It
+  asks the browser to keep the saved list when the device runs out of space.
+- **On Apple's systems the installed app has its own sign-in,** apart from the browser's.
+  Where that can happen, the sheet says so.
+- **Later:** notifications, as a phase of their own (the founder's choice).
+- **Tried** in Edge, under the names and screen sizes of ten browsers and as an app window.
+  Not on a real iPhone or Android phone yet.
+
+## ADR-032 · Pages move as in a phone's own apps
+
+- **Status:** accepted, 2026-12-23. The founder chose "slide like a phone app".
+- **What moves.** A page opened from another slides over it, and going back slides it off
+  again, in about 0.4 seconds. Changing tabs is a short, soft fade, because tabs lie side by
+  side. On large screens a slide is a small step with a fade. Whoever has turned motion off
+  on their device sees none.
+- **One place decides.** `PageMotion` in the root layout compares the two addresses
+  (`page-motion.ts`): deeper is forward, the page above is back, a tab or the other sign-in
+  form is a fade. No page and no link has to know about it. It uses React's
+  `<ViewTransition>`. A browser without it changes the page at once.
+- **The browser's own Back is left alone.** When someone swipes back, the phone moves the
+  page itself, and a second movement would follow.
+- **Our back button asks the browser directly** (`slideBack`), because React does not animate
+  the history. A page that needs more than 0.4 seconds to arrive comes without the slide.
+- **The fade is a sheet in the page's colour that lifts.** Fading the page itself would take
+  the blur from its glass (ADR-016).
+- **A tab comes back to where it was left,** now also how far down (`tab-memory.ts`).
+- **A link to the page above goes back to it** (`ParentLink`), if someone came from there. As
+  a new step it would make the phone's Back lead in a circle.
+- **Rejected:** a library for movement, because React and the browser do it. And telling each
+  link its direction (`transitionTypes`), because every new link would have to remember it.
+
+## ADR-033 · What else a phone app does: sheets, refresh, search, sharing
+
+- **Status:** accepted, 2026-12-23. Part of the same request.
+- **Sheets can be pulled down to close them,** the dialogs and the map's building sheet
+  alike: by about a third of their height, or with a quick pull. The close button, Esc and
+  Android's back gesture do the same. Dialogs stay above the keyboard.
+- **Pulling a page down refreshes it,** in the installed app only. A browser has its own way.
+  Tapping the open tab at the top of its page does the same.
+- **A search changes its results, not the page.** Before, each search loaded the whole page
+  again. The form is Next.js' `<Form>`: before its script has arrived it is still a plain
+  form with an address to share. What this costs: a search made inside the app leaves no
+  copy of its page for a reload without a connection.
+- **Sharing** opens the phone's own sheet. On a computer it copies the link.
+- **A short vibration** when something is saved and when a pull is far enough. iPhones offer
+  websites none.
+- **A page that failed never replaces a good copy.** When the backend is away, our error page
+  arrives as a good answer (200), and the service worker kept it in place of the last copy.
+  `isWorthKeeping` looks for the mark that React leaves where a part failed.
+- **Old faults, fixed.** A long name made a page wider than the phone, because a grid of one
+  column grows with its longest line: such a grid now says `grid-cols-1`. And the page slid
+  along under the finger at its top, because `overscroll-behavior` belongs on `<html>`.
+- **What it weighs.** With ADR-029 to ADR-033 each page loads 6 to 10 KB more JavaScript
+  (compressed), and 1 KB more styles.
+
+## ADR-034 · The introduction is one flight over our own Dubai
+
+- **Status:** accepted, 2026-12-23. The founder asked for modern pictures with light movement
+  on the three welcome slides, and chose "our real Dubai in 3D" and "one camera flight".
+- **What one sees.** The camera starts at dusk over the sea off Dubai Marina, flies to Cayan
+  Tower, and ends inside a home, at its window over the Palm: city, building, home. Night in
+  both themes, because the pictures are.
+- **The finger flies the camera.** The three slides are a row that scrolls sideways, and every
+  layer is tied to how far (`flight.css`, scroll-driven animations). The browser moves the
+  layers by itself, and only their place and their opacity change. The buttons take 1.4 seconds
+  for a step: the browser's own smooth scrolling is over in a third of a second, too fast to
+  see where the flight goes.
+- **Then one short moment, and rest.** The lights of the city come on. Light climbs the tower,
+  and one storey slides out. The sun goes down, and somebody turns on a lamp. Each is over
+  within five seconds, so nothing needs a button to stop it (WCAG 2.2.2).
+- **Older browsers** fly too: the slides tell the same animations how far they are scrolled.
+  With reduced motion the pictures change places, and nothing flies.
+- **The pictures are drawn from our own data.** `npm run pictures` builds the city from some
+  290,000 outlines, every recorded height, the shore, the parks and the main roads, and adds up
+  the light of 64 to 224 directions. What is drawn by hand, such as the room, is listed in
+  `scripts/pictures/README.md`. The slides name the place and credit OpenStreetMap.
+- **Flat layers, not live 3D.** Seven still pictures, some of them see-through, move apart as
+  the camera does. Live 3D would need the engine and the city before anything shows, and it
+  would keep the phone's processor busy.
+- **What it weighs.** The whole flight is 233 KB on a phone and 375 KB on a computer. The first
+  picture is 41 KB, and the others wait until it is there. On a slow phone (1.6 Mbit/s, a
+  processor four times slower than the computer's) it shows after 1.0 second, and the flight
+  runs at 117 to 119 frames a second. Measured in Edge on 23 December 2026.
+- **Rejected:** a film, because it weighs megabytes, has one shape only and does not follow the
+  finger. Lottie and Rive, which bring a player of their own and are made for flat drawings.
+  Bought photographs, and generated pictures, which would show a Dubai that does not exist.
+
+## ADR-035 · Home shows the city first
+
+- **Status:** accepted, 2026-12-23. The founder found Home too plain. They chose Dubai in its
+  light now for the top, and below it places in 3D, a map of prices, buildings as small
+  drawings, and where one left off. The biggest sales, buildings and communities stay.
+- **The skyline in the light of this hour.** Morning, day, sunset or night, by how high the sun
+  stands over Dubai (`dubai-light.ts`), wherever the visitor is. The boot script works it out
+  before the first paint, so only that picture is loaded. No weather or time service is asked.
+- **The colours of that sky lie behind the picture,** so the words can be read before it is
+  there, and when that light was never loaded and the connection is gone.
+- **Buildings are small drawings** of their real outlines and heights (backend, BE-039): plain
+  SVG, made on the server, without 3D in the browser. The height stands beside a building when it
+  is recorded. Without height and floors, only the plan on the ground is drawn.
+- **A map of prices** colours the communities by the middle price of a square foot. By day it uses
+  the colours of the big map. On night their dark blue would vanish, so there more light means
+  a higher price; the key names both ends. A finger picks the nearest community, and the card
+  names it. For the keyboard and for screen readers, those with the most sales are in the list
+  below it, and all of them in the search.
+- **Places in 3D** are four cards with pictures of the very models they open. A tower that is no
+  longer in our data loses its card.
+- **"Where you left off"** shows the last six buildings one opened. They stay on the device,
+  without prices, which would be old by the next visit. "Clear", signing out and deleting the
+  account remove them. They are in `localStorage` and not in the device database, because the
+  boot script must know before the first paint whether to keep a place for them.
+- **Under the tab bar Home fades into its own colour** (`TabBarFade`). The bar stays the clear
+  glass that the founder chose (ADR-016), but over the new pictures its words vanished.
+- **Movement happens once.** The colours come into the map, and the drawings rise, when they are
+  first seen (`WhenSeen`). What is on screen when the page opens stands still, except that the
+  view of the skyline comes to rest within 2.4 seconds.
+- **Pictures are kept when they were first shown,** not in advance. A device needs one shape of
+  each, and the service worker cannot know which.
+- **What it weighs.** 6 KB more JavaScript, and 133 KB of pictures on a phone or 153 KB on a
+  computer. On the slow phone of ADR-034, Home shows after 1.1 seconds and its picture after
+  1.9, and nothing jumps.
+- **Rejected:** live 3D on Home, and a photograph of the skyline, which has one light only.

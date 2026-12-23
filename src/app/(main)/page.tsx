@@ -1,43 +1,49 @@
-import { Logo } from "@/components/brand/logo";
-import { Screen } from "@/components/layout/screen";
+import { Suspense } from "react";
+
 import { PlusBanner } from "@/features/billing/components/plus-banner";
-import { HomeHero, PurposeSections } from "@/features/listings/components/home-hero";
+import { HomeHero } from "@/features/home/components/home-hero";
 import {
   AreasSection,
-  FeaturedSection,
-  ProjectsSection,
-} from "@/features/listings/components/home-sections";
-import { RecentlyViewed } from "@/features/listings/components/recently-viewed";
-import { InstallCard } from "@/features/pwa/components/install-card";
-import { messages } from "@/i18n";
+  BuildingsSection,
+  ExploreSection,
+  RecentSalesSection,
+  SectionSkeleton,
+  SourcesSection,
+} from "@/features/home/components/home-sections";
+import { RecentBuildings } from "@/features/home/components/recent-buildings";
+import { Screen } from "@/shared/layout/screen";
+import { TabBarFade } from "@/shared/layout/tab-bar-fade";
 
 /**
- * Home. Fully static: listings come from the catalogue, and the parts that
- * depend on the visitor (buy or rent, recently viewed) are decided on the
- * client, so the page is served as one prerendered shell.
+ * Home: market data and buildings first (BE-023). The frame is static; each
+ * catalogue section streams in behind its own placeholder.
  */
 export default function HomePage() {
   return (
     <Screen>
-      <header className="flex h-11 shrink-0 items-center lg:hidden">
-        <Logo />
-      </header>
-
-      <main className="grid gap-10 pt-5 lg:pt-0">
+      <main className="grid grid-cols-1 gap-10">
         <HomeHero />
+        <RecentBuildings />
 
-        <PurposeSections
-          buy={<FeaturedSection purpose="buy" />}
-          rent={<FeaturedSection purpose="rent" />}
-        />
-        <AreasSection />
-        <RecentlyViewed />
-        <ProjectsSection />
+        <Suspense fallback={<SectionSkeleton className="h-[21rem] lg:h-[24rem]" />}>
+          <ExploreSection />
+        </Suspense>
+        <Suspense fallback={<SectionSkeleton className="h-[30rem] md:h-[36rem]" />}>
+          <AreasSection />
+        </Suspense>
+        <Suspense fallback={<SectionSkeleton className="h-72" />}>
+          <BuildingsSection />
+        </Suspense>
+        <Suspense fallback={<SectionSkeleton className="h-96" />}>
+          <RecentSalesSection />
+        </Suspense>
         <PlusBanner />
-        <InstallCard />
 
-        <p className="text-sm text-pretty text-muted-foreground">{messages.home.sampleNote}</p>
+        <Suspense fallback={null}>
+          <SourcesSection />
+        </Suspense>
       </main>
+      <TabBarFade />
     </Screen>
   );
 }

@@ -3,9 +3,9 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { messages } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { messages } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 
 import { billingPlans } from "../config/plans";
 

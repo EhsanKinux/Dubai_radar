@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { TabBar, TabBarFallback } from "@/components/layout/tab-bar";
+import { TabBar, TabBarFallback } from "@/shared/layout/tab-bar";
 
 /**
  * The app shell: every top-level screen shares the tab bar. Screens opened

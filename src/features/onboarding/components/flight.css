@@ -1,0 +1,864 @@
+/* ---------------------------------------------------------------------------
+   The flight of the introduction (docs/DECISIONS.md, ADR-034): city, tower,
+   home. Loaded with the welcome page only.
+
+   Every layer is bound to how far the slides are scrolled, so the picture
+   follows the finger and the browser moves it without JavaScript. Only
+   `transform` and `opacity` change. Browsers without scroll timelines run the
+   same keyframes from `--flight-at` (0 to 1), which the slides then set.
+--------------------------------------------------------------------------- */
+.flight {
+  /* The page's margins, and how much higher the buttons of the last step reach. */
+  --top: max(env(safe-area-inset-top), 1rem);
+  --bottom: max(env(safe-area-inset-bottom), 1.25rem);
+  --side: max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem);
+  --more: 7.25rem;
+  /* Steps, gap and one button. */
+  --controls: 6.25rem;
+
+  timeline-scope: --flight;
+}
+
+.flight-track {
+  scroll-timeline: --flight inline;
+}
+
+.flight-slide {
+  view-timeline: --slide inline;
+  padding: calc(var(--top) + 3rem) var(--side) calc(var(--bottom) + var(--controls) + 1rem);
+}
+
+.flight-slide:last-child {
+  padding-bottom: calc(var(--bottom) + var(--controls) + var(--more) + 1rem);
+}
+
+.flight-header {
+  padding: var(--top) var(--side) 0;
+}
+
+.flight-footer {
+  padding: 0 var(--side) var(--bottom);
+}
+
+.flight-title {
+  font-size: 2.5rem;
+  line-height: 1.05;
+}
+
+.flight-place {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: rgb(243 238 228 / 0.92);
+  text-shadow: 0 1px 3px rgb(6 10 19 / 0.6);
+}
+
+.flight-actions,
+.flight-more {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.flight-actions {
+  margin-top: 0.5rem;
+}
+
+/* ---- The pictures --------------------------------------------------------- */
+.flight-stage {
+  /* The numbers of the upright pictures, printed by the picture studio, in
+     percent of the frame all pictures share.
+     `from`: where the tower stands in the city picture. `to`: where it stands
+     in its own. `z4`: how much larger it is there; the steps between are its
+     fourth roots, so the camera moves at an even speed. `floor`: the storey
+     that slides out, where the flight goes on. */
+  --ratio: 0.75;
+  --from-x: 70.4;
+  --from-y: 55.4;
+  --to-x: 50;
+  --to-y: 48.5;
+  --z1: 1.612;
+  --z2: 2.597;
+  --z3: 4.185;
+  --z4: 6.745;
+  --floor-x: 50;
+  --floor-y: 34.7;
+  --storey-size: 37;
+  --storey-start: 0.392;
+  --storey-x: 27;
+  --storey-y: 40;
+  --lamp-x: 83%;
+  --lamp-y: 43.7%;
+  --lamp-size: 34%;
+  --window-x: 50%;
+  --window-y: 41%;
+
+  --shift-x: calc((var(--to-x) - var(--from-x)) * 1%);
+  --shift-y: calc((var(--to-y) - var(--from-y)) * 1%);
+
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--brand-night);
+}
+
+.flight-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 76dvh;
+  overflow: hidden;
+  container-type: size;
+  /* The evening sky and the dark city, until the picture is there. */
+  background: linear-gradient(to bottom, #1d2f4d, #6d7484 24%, #2a2f3d 34%, #151b28 70%);
+}
+
+/* The picture ends in the night below it, whatever the height of the screen. */
+.flight-sky::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 32%;
+  background: linear-gradient(to top, var(--brand-night) 12%, rgb(6 10 19 / 0.6) 48%, transparent);
+  content: "";
+}
+
+/* The frame all pictures share. It covers the stage and is never smaller. */
+.flight-world {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  translate: -50% -50%;
+}
+
+.flight-city,
+.flight-tower,
+.flight-home,
+.flight-view,
+.flight-room,
+.flight-sunset,
+.flight-night-near,
+.flight-night-all {
+  position: absolute;
+  inset: 0;
+}
+
+.flight-city,
+.flight-tower,
+.flight-view,
+.flight-room {
+  will-change: transform;
+}
+
+/* The last step has more to say: its window sits higher, above the words. */
+.flight-home {
+  translate: 0 -8%;
+}
+
+@media (orientation: landscape) {
+  .flight-stage {
+    --ratio: 1.6;
+    --from-x: 63.3;
+    --from-y: 55.5;
+    --to-x: 71.7;
+    --to-y: 49;
+    --z1: 1.555;
+    --z2: 2.418;
+    --z3: 3.759;
+    --z4: 5.845;
+    --floor-x: 72.2;
+    --floor-y: 34.5;
+    --storey-size: 22;
+    --storey-start: 0.328;
+    --storey-x: 54;
+    --storey-y: 40;
+    --lamp-x: 91.4%;
+    --lamp-y: 40.5%;
+    --lamp-size: 22%;
+  }
+
+  .flight-sky {
+    height: 100%;
+  }
+
+  .flight-home {
+    translate: none;
+  }
+}
+
+/* ---- Tied to the slides --------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .flight-city,
+  .flight-tower,
+  .flight-home,
+  .flight-view,
+  .flight-room,
+  .flight-glow,
+  .flight-shade-more,
+  .flight-footer,
+  .flight-more {
+    /* Not the shorthand: the style compiler loses `both` from one without a name. */
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: --flight;
+  }
+
+  /* Before the browser has a position to go by, it is the first step. */
+  .flight-tower,
+  .flight-home {
+    opacity: 0;
+  }
+
+  .flight-footer {
+    transform: translateY(var(--more));
+  }
+
+  .flight-more {
+    transform: translateY(8rem);
+  }
+
+  .flight-city {
+    transform-origin: calc(var(--from-x) * 1%) calc(var(--from-y) * 1%);
+    animation-name: flight-city, flight-city-gone;
+  }
+
+  .flight-tower {
+    transform-origin: calc(var(--to-x) * 1%) calc(var(--to-y) * 1%);
+    animation-name: flight-tower, flight-tower-seen;
+  }
+
+  .flight-home {
+    animation-name: flight-home;
+  }
+
+  .flight-view {
+    transform-origin: 50% 42%;
+    animation-name: flight-view;
+  }
+
+  .flight-room {
+    transform-origin: var(--window-x) var(--window-y);
+    animation-name: flight-room;
+  }
+
+  .flight-glow {
+    animation-name: flight-glow;
+  }
+
+  .flight-shade-more {
+    animation-name: flight-shade;
+  }
+
+  .flight-footer {
+    animation-name: flight-footer;
+  }
+
+  .flight-more {
+    animation-name: flight-more;
+  }
+
+  @supports not (timeline-scope: --flight) {
+    .flight-city,
+    .flight-tower,
+    .flight-home,
+    .flight-view,
+    .flight-room,
+    .flight-glow,
+    .flight-shade-more,
+    .flight-footer,
+    .flight-more {
+      animation-duration: 1s;
+      animation-delay: calc(var(--flight-at, 0) * -1s);
+      animation-play-state: paused;
+    }
+  }
+
+  /* The words fade as they leave the middle. On a wide screen they also hardly
+     move: they would have to cross the whole picture. */
+  @supports (timeline-scope: --flight) {
+    .flight-words,
+    .flight-place {
+      animation: flight-words linear both;
+      animation-timeline: --slide;
+    }
+  }
+}
+
+@keyframes flight-city {
+  0% {
+    transform: none;
+  }
+  12.5% {
+    transform: translate(calc(var(--shift-x) * 0.25), calc(var(--shift-y) * 0.25)) scale(var(--z1));
+  }
+  25% {
+    transform: translate(calc(var(--shift-x) * 0.5), calc(var(--shift-y) * 0.5)) scale(var(--z2));
+  }
+  37.5% {
+    transform: translate(calc(var(--shift-x) * 0.75), calc(var(--shift-y) * 0.75)) scale(var(--z3));
+  }
+  50%,
+  100% {
+    transform: translate(var(--shift-x), var(--shift-y)) scale(var(--z4));
+  }
+}
+
+@keyframes flight-city-gone {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  52%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The same way seen from the tower's picture, then on to the lit storey. */
+@keyframes flight-tower {
+  0% {
+    transform: translate(calc(var(--shift-x) * -1), calc(var(--shift-y) * -1)) scale(calc(1 / var(--z4)));
+  }
+  12.5% {
+    transform: translate(calc(var(--shift-x) * -0.75), calc(var(--shift-y) * -0.75)) scale(calc(1 / var(--z3)));
+  }
+  25% {
+    transform: translate(calc(var(--shift-x) * -0.5), calc(var(--shift-y) * -0.5)) scale(calc(1 / var(--z2)));
+  }
+  37.5% {
+    transform: translate(calc(var(--shift-x) * -0.25), calc(var(--shift-y) * -0.25)) scale(calc(1 / var(--z1)));
+  }
+  50% {
+    transform: none;
+  }
+  62.5% {
+    transform: translate(calc((var(--floor-x) - var(--to-x)) * -0.8%), calc((var(--floor-y) - var(--to-y)) * -0.8%))
+      scale(1.8);
+  }
+  75%,
+  100% {
+    transform: translate(calc((var(--floor-x) - var(--to-x)) * -2.4%), calc((var(--floor-y) - var(--to-y)) * -2.4%))
+      scale(3.4);
+  }
+}
+
+@keyframes flight-tower-seen {
+  0%,
+  17% {
+    opacity: 0;
+  }
+  36%,
+  70% {
+    opacity: 1;
+  }
+  76%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flight-home {
+  0%,
+  67% {
+    opacity: 0;
+  }
+  75%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Stepping back from the window: the view settles, the room closes around it. */
+@keyframes flight-view {
+  0%,
+  67% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes flight-room {
+  0%,
+  67% {
+    transform: scale(2);
+  }
+  80% {
+    transform: scale(1.42);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes flight-glow {
+  0%,
+  54% {
+    opacity: 0;
+  }
+  71%,
+  75% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flight-shade {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  78%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The main button rises with the finger, and the other two follow it from
+   below the edge of the screen. No fade: glass would go blank (ADR-016). */
+@keyframes flight-footer {
+  0%,
+  60% {
+    transform: translateY(var(--more));
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes flight-more {
+  0%,
+  60% {
+    transform: translateY(8rem);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes flight-words {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(var(--hold, 0) * -100vw));
+  }
+  32% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+  68% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--hold, 0) * 100vw));
+  }
+}
+
+/* ---- Moments: once on arrival, over in less than five seconds -------------- */
+
+/* The city lights come on: a pulse from the Marina, the near lights with it,
+   then the rest. They wait for the picture and for the splash to be gone. */
+.flight-night-near,
+.flight-night-all {
+  opacity: 0;
+}
+
+.flight-night-near {
+  mask-image: radial-gradient(circle at 60% 60%, #000 12%, transparent 46%);
+}
+
+.flight-pulse {
+  position: absolute;
+  left: calc(var(--from-x) * 1% - 5%);
+  top: calc(var(--from-y) * 1% + 5%);
+  width: 190%;
+  aspect-ratio: 4.2;
+  border: 1.5px solid var(--brand-sand-bright);
+  border-radius: 50%;
+  translate: -50% -50%;
+  opacity: 0;
+}
+
+html:is([data-splash="leaving"], [data-splash="done"]) .flight-stage[data-lit] {
+  .flight-night-near {
+    animation: flight-appear 1.3s 0.5s ease-out both;
+  }
+  .flight-night-all {
+    animation: flight-appear 1.9s 1.1s ease-in-out both;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:is([data-splash="leaving"], [data-splash="done"]) .flight-stage[data-lit] .flight-pulse {
+    animation: flight-pulse 2.4s 0.4s cubic-bezier(0.2, 0.55, 0.35, 1) both;
+
+    & + .flight-pulse {
+      animation-delay: 0.75s;
+    }
+  }
+}
+
+@keyframes flight-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flight-pulse {
+  from {
+    opacity: 0.95;
+    transform: scale(0.01);
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* The light climbs the tower, and the storey it reaches slides out. The picture
+   is a little larger than the frame: its soft edges stay outside. */
+.flight-tower-picture {
+  position: absolute;
+  inset: -9%;
+}
+
+.flight-band {
+  fill: var(--brand-sand-bright);
+  stroke: rgb(255 214 138 / 0.45);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0;
+}
+
+.flight-storey {
+  position: absolute;
+  left: calc(var(--storey-x) * 1%);
+  top: calc(var(--storey-y) * 1%);
+  width: calc(var(--storey-size) * 1%);
+  aspect-ratio: 640 / 340;
+  translate: -50% -50%;
+  opacity: 0;
+  filter: drop-shadow(0 0.9rem 1.1rem rgb(3 6 13 / 0.55));
+  transition: opacity 0.3s ease;
+}
+
+.flight[data-step="1"] {
+  .flight-storey {
+    opacity: 1;
+    transition: opacity 0.25s ease 0.95s;
+  }
+  .flight-band:last-child {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flight-storey {
+    /* Back in the tower: at the lit storey and as small as it is there. Percent
+       of its own box, so both ways are divided by its size. */
+    transform: translate(
+        calc((var(--floor-x) - var(--storey-x)) / var(--storey-size) * 100%),
+        calc((var(--floor-y) - var(--storey-y)) / var(--storey-size) / var(--ratio) * 640 / 340 * 100%)
+      )
+      scale(var(--storey-start));
+    transition:
+      transform 0.35s ease-in,
+      opacity 0.3s ease;
+  }
+
+  .flight[data-step="1"] {
+    .flight-storey {
+      transform: none;
+      transition:
+        transform 1.1s cubic-bezier(0.22, 0.8, 0.2, 1) 1s,
+        opacity 0.25s ease 0.95s;
+    }
+    .flight-band {
+      animation: flight-band 0.85s calc(var(--band) * 0.085s) ease-out both;
+    }
+    .flight-band:last-child {
+      animation-name: flight-appear;
+    }
+  }
+}
+
+@keyframes flight-band {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The sun goes down over the Palm, and somebody turns the lamp on. */
+.flight-sunset {
+  opacity: 0;
+}
+
+.flight-lamp {
+  position: absolute;
+  left: var(--lamp-x);
+  top: var(--lamp-y);
+  width: var(--lamp-size);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 226 170 / 0.95),
+    rgb(255 205 130 / 0.55) 28%,
+    rgb(255 178 92 / 0.18) 58%,
+    transparent
+  );
+  opacity: 0;
+}
+
+.flight[data-step="2"] {
+  .flight-sunset {
+    animation: flight-appear 2.6s 0.5s ease-in-out both;
+  }
+  .flight-lamp {
+    animation: flight-appear 0.9s 2.5s ease-out both;
+  }
+}
+
+/* ---- Light and shade over everything --------------------------------------- */
+.flight-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, #fff3d6, #ffd991 26%, #e0a555 58%, #7a5526);
+  opacity: 0;
+}
+
+/* Night under the words. Measured from the bottom of the screen like the words
+   themselves, so it reaches as high as they do on every phone. */
+.flight-shade,
+.flight-shade-more {
+  --words: calc(var(--bottom) + var(--controls) + 1rem);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    var(--brand-night) calc(var(--words) + 4rem),
+    rgb(6 10 19 / 0.9) calc(var(--words) + 8rem),
+    rgb(6 10 19 / 0.66) calc(var(--words) + 11.5rem),
+    rgb(6 10 19 / 0.28) calc(var(--words) + 15rem),
+    rgb(6 10 19 / 0.08) calc(var(--words) + 18rem),
+    transparent calc(var(--words) + 21rem)
+  );
+}
+
+.flight-shade::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--top) + 12rem);
+  /* Under the name, the place and Skip: 4.5:1 even before a white cloud. */
+  background: linear-gradient(
+    to bottom,
+    rgb(6 10 19 / 0.72),
+    rgb(6 10 19 / 0.62) calc(var(--top) + 5rem),
+    rgb(6 10 19 / 0.24) calc(var(--top) + 8.5rem),
+    transparent
+  );
+  content: "";
+}
+
+.flight-shade-more {
+  --words: calc(var(--bottom) + var(--controls) + var(--more) + 1rem);
+  opacity: 0;
+}
+
+/* ---- Tablets: the words and buttons stay a column ------------------------- */
+@media (min-width: 40rem) {
+  .flight {
+    --side: max(env(safe-area-inset-left), env(safe-area-inset-right), 2.5rem);
+  }
+
+  .flight-words {
+    max-width: 32rem;
+  }
+
+  .flight-actions {
+    max-width: 26rem;
+  }
+}
+
+/* ---- Wide screens: that column on the left, the picture everywhere ---------- */
+@media (orientation: landscape) {
+  .flight {
+    --hold: 0.8;
+  }
+
+  .flight-words,
+  .flight-actions {
+    width: min(22rem, 46vw);
+  }
+
+  /* The free side of the pictures is the left one, in every language. */
+  .flight-words,
+  .flight-place,
+  .flight-footer > * {
+    margin-right: auto;
+  }
+
+  .flight-sky::after {
+    content: none;
+  }
+
+  /* Darkest in the corner where the words are; the sky above them stays clear. */
+  .flight-shade,
+  .flight-shade-more {
+    background:
+      radial-gradient(
+        ellipse calc(var(--side) + 44rem) 46rem at 0 100%,
+        rgb(6 10 19 / 0.94) 22%,
+        rgb(6 10 19 / 0.8) 42%,
+        rgb(6 10 19 / 0.42) 64%,
+        rgb(6 10 19 / 0.12) 84%,
+        transparent
+      ),
+      linear-gradient(to right, rgb(6 10 19 / 0.34), transparent calc(var(--side) + 26rem));
+  }
+
+  .flight-shade::before {
+    background:
+      radial-gradient(
+        ellipse calc(var(--side) + 34rem) 100% at 0 0,
+        rgb(6 10 19 / 0.7) 40%,
+        rgb(6 10 19 / 0.42) 68%,
+        transparent
+      ),
+      linear-gradient(to bottom, rgb(6 10 19 / 0.7), rgb(6 10 19 / 0.58) calc(var(--top) + 2.5rem), transparent 85%);
+  }
+
+  .flight-shade-more {
+    background: radial-gradient(
+      ellipse calc(var(--side) + 38rem) 44rem at 0 100%,
+      rgb(6 10 19 / 0.74) 32%,
+      rgb(6 10 19 / 0.46) 60%,
+      transparent
+    );
+  }
+}
+
+@media (orientation: landscape) and (min-width: 64rem) {
+  .flight {
+    --top: 2rem;
+    --bottom: 3.5rem;
+    --side: 4rem;
+  }
+
+  .flight-title {
+    font-size: 3.25rem;
+  }
+}
+
+/* ---- Low screens: smaller words, and turned sideways one row of buttons ---- */
+@media (max-height: 640px) {
+  .flight-title {
+    font-size: 2rem;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .flight {
+    --side: max(env(safe-area-inset-left), env(safe-area-inset-right), 1.25rem);
+    --more: 0rem;
+    --controls: 6rem;
+  }
+
+  .flight-title {
+    font-size: 1.75rem;
+  }
+
+  .flight-actions {
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+    max-width: none;
+    margin-top: 0.25rem;
+  }
+
+  .flight-more {
+    display: flex;
+  }
+
+  /* The words take the whole height here, and the buttons the whole width. */
+  .flight-shade {
+    background:
+      linear-gradient(to top, rgb(6 10 19 / 0.88), rgb(6 10 19 / 0.5) 6rem, transparent 11rem),
+      linear-gradient(
+        to right,
+        rgb(6 10 19 / 0.88),
+        rgb(6 10 19 / 0.74) calc(var(--side) + 12rem),
+        rgb(6 10 19 / 0.4) calc(var(--side) + 22rem),
+        transparent calc(var(--side) + 32rem)
+      );
+  }
+}
+
+@media (max-height: 520px) and (max-width: 680px) and (orientation: landscape) {
+  .flight {
+    --more: 3.75rem;
+  }
+
+  .flight-actions,
+  .flight-more {
+    width: 100%;
+  }
+}
+
+/* ---- Less movement: the pictures change places, nothing flies --------------- */
+@media (prefers-reduced-motion: reduce) {
+  .flight-tower,
+  .flight-home,
+  .flight-shade-more {
+    opacity: 0;
+    transition: opacity 0.25s ease !important;
+  }
+
+  .flight[data-step="1"] .flight-tower,
+  .flight[data-step="2"] :is(.flight-home, .flight-shade-more) {
+    opacity: 1;
+  }
+
+  .flight-footer {
+    transform: translateY(var(--more));
+  }
+
+  .flight-more {
+    visibility: hidden;
+  }
+
+  .flight[data-step="2"] {
+    .flight-footer {
+      transform: none;
+    }
+    .flight-more {
+      visibility: visible;
+    }
+  }
+
+  .flight :is(.flight-night-near, .flight-night-all, .flight-sunset, .flight-lamp) {
+    animation-delay: 0s !important;
+    animation-duration: 0.25s !important;
+  }
+
+  .flight-storey {
+    transition-delay: 0s !important;
+  }
+}

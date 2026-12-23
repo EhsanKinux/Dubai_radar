@@ -1,10 +1,30 @@
 import type { MetadataRoute } from "next";
 
-import { routes } from "@/config/routes";
-import { siteConfig } from "@/config/site";
-import { defaultLocale, localeDirection } from "@/i18n";
+import { routes } from "@/shared/config/routes";
+import { siteConfig } from "@/shared/config/site";
+import { defaultLocale, localeDirection, messages } from "@/shared/i18n";
+
+/** What a long press on the app's icon offers, on Android and on computers. */
+const shortcut = (name: string, url: string, picture: string) => ({
+  name,
+  url,
+  icons: [{ src: `/icons/shortcut-${picture}.png`, sizes: "192x192", type: "image/png" }],
+});
+
+/** What the browser's install window shows of the app: `phone-` files on phones, `wide-` ones on computers. */
+const screenshot = (name: `${"phone" | "wide"}-${string}`, label: string) => {
+  const onPhone = name.startsWith("phone");
+  return {
+    src: `/screenshots/${name}.jpg`,
+    sizes: onPhone ? "780x1688" : "1920x1200",
+    type: "image/jpeg",
+    form_factor: onPhone ? ("narrow" as const) : ("wide" as const),
+    label,
+  };
+};
 
 export default function manifest(): MetadataRoute.Manifest {
+  const pictures = messages.pwa.screenshots;
   return {
     id: routes.home,
     name: siteConfig.name,
@@ -13,6 +33,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: routes.home,
     scope: routes.home,
     display: "standalone",
+    // One window: a shortcut opens in the app that is already there (`InstalledApp`).
+    launch_handler: { client_mode: ["focus-existing", "auto"] },
     // Matches the splash, so launch has no colour jump before first paint.
     background_color: siteConfig.colors.night,
     theme_color: siteConfig.colors.night,
@@ -23,12 +45,24 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      {
-        src: "/icons/icon-maskable-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable",
-      },
+      // Android cuts these to the shape of its icons.
+      { src: "/icons/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      // Android colours this one itself, for people who chose themed icons.
+      { src: "/icons/icon-monochrome-512.png", sizes: "512x512", type: "image/png", purpose: "monochrome" },
+    ],
+    shortcuts: [
+      shortcut(messages.nav.search, routes.search, "search"),
+      shortcut(messages.nav.map, routes.map, "map"),
+      shortcut(messages.nav.saved, routes.saved, "saved"),
+    ],
+    screenshots: [
+      screenshot("phone-home", pictures.home),
+      screenshot("phone-map", pictures.prices),
+      screenshot("phone-building", pictures.building),
+      screenshot("phone-3d", pictures.model),
+      screenshot("wide-map", pictures.map),
+      screenshot("wide-3d", pictures.model),
     ],
   };
 }

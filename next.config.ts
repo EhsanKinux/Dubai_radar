@@ -10,7 +10,6 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['192.168.56.1'],
   experimental: {
-    agentFeedback: true,
     // Failed navigations and Server Actions stay pending and retry when the
     // connection returns, instead of throwing. Pairs with `useOffline()`.
     useOffline: true,
@@ -23,10 +22,14 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: {
       "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
+        // Last one first: the glass styles are trimmed to what the app uses, then Tailwind runs.
+        loaders: ["@tailwindcss/turbopack", "./scripts/trim-glass-css.mjs"],
         as: "*.css",
       },
     },
+    // Turbopack cannot make AVIF pictures smaller and says so for each of them.
+    // Ours are finished files; it puts them into the build as they are.
+    ignoreIssue: [{ path: "**/pictures/*.avif", title: "AVIF image not supported" }],
   },
   async headers() {
     return [

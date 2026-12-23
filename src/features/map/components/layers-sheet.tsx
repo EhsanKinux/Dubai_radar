@@ -1,20 +1,18 @@
 "use client";
 
-import { GlassSwitch } from "@/components/glassyui/glass-switch";
-import { Button } from "@/components/ui/button";
-import { chipVariants } from "@/components/ui/chip";
-import { DialogSheet } from "@/components/ui/dialog-sheet";
-import { LiquidGroup } from "@/components/ui/liquid-group";
-import { segmentedItemVariants, segmentedListClass } from "@/components/ui/segmented";
-import { formatBedrooms } from "@/features/listings/lib/format";
-import { maxBedroomsFilter, propertyTypes } from "@/features/listings/schemas";
-import type { SearchFilters } from "@/features/listings/types";
-import { messages } from "@/i18n";
-import { liquidItem } from "@/lib/liquid";
-import { cn } from "@/lib/utils";
+import { formatBedrooms } from "@/entities/listings/lib/format";
+import { maxBedroomsFilter, propertyTypes } from "@/entities/listings/schemas";
+import type { SearchFilters } from "@/entities/listings/types";
+import { GlassSwitch } from "@/shared/glassyui/glass-switch";
+import { messages } from "@/shared/i18n";
+import { liquidItem } from "@/shared/lib/liquid";
+import { Button } from "@/shared/ui/button";
+import { chipVariants } from "@/shared/ui/chip";
+import { DialogSheet } from "@/shared/ui/dialog-sheet";
+import { LiquidGroup } from "@/shared/ui/liquid-group";
 
 import { useMapLayersStore } from "../store/map-layers-store";
-import { amenityCategories, listingModes } from "../types";
+import { amenityCategories } from "../types";
 
 const copy = messages.map.layers;
 const filterCopy = messages.search.filters;
@@ -47,15 +45,17 @@ function SwitchRow({
   );
 }
 
-/** Layers, the listing display mode and the home filters, in one sheet. */
+/** What else the map draws and, once homes are listed, which homes: in one sheet. */
 export function LayersSheet({
   open,
   onClose,
+  hasHomes,
   filters,
   onFiltersChange,
 }: {
   open: boolean;
   onClose: () => void;
+  hasHomes: boolean;
   filters: SearchFilters;
   onFiltersChange: (filters: SearchFilters) => void;
 }) {
@@ -66,7 +66,7 @@ export function LayersSheet({
     <DialogSheet
       open={open}
       onClose={onClose}
-      title={copy.title}
+      title={copy.open(hasHomes)}
       footer={
         <Button type="button" className="w-full" onClick={onClose}>
           {copy.done}
@@ -74,67 +74,45 @@ export function LayersSheet({
       }
     >
       <div className="grid gap-7">
-        <Section title={copy.showTitle}>
-          <LiquidGroup
-            role="group"
-            aria-label={copy.showTitle}
-            track
-            draggable
-            className={cn(segmentedListClass, "w-full")}
-          >
-            {listingModes.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={layers.mode === mode}
-                {...liquidItem(layers.mode === mode)}
-                onClick={() => layers.setMode(mode)}
-                className={segmentedItemVariants({ selected: layers.mode === mode })}
-              >
-                {copy.modes[mode]}
-              </button>
-            ))}
-          </LiquidGroup>
-          <p className="text-sm text-pretty text-muted-foreground">{copy.modeHelp[layers.mode]}</p>
-        </Section>
-
-        <Section title={copy.homesTitle}>
-          {/* Single-choice rows: the glass droplet marks the choice. */}
-          <LiquidGroup as="ul" aria-label={filterCopy.type} className="flex flex-wrap gap-2">
-            {[undefined, ...propertyTypes].map((type) => (
-              <li key={type ?? "any"}>
-                <button
-                  type="button"
-                  aria-pressed={filters.type === type}
-                  {...liquidItem(filters.type === type)}
-                  onClick={() => onFiltersChange({ ...filters, type })}
-                  className={chipVariants({ selected: filters.type === type })}
-                >
-                  {type ? messages.listings.types[type] : filterCopy.anyType}
-                </button>
-              </li>
-            ))}
-          </LiquidGroup>
-          <LiquidGroup as="ul" aria-label={filterCopy.bedrooms} className="flex flex-wrap gap-2">
-            {[undefined, ...bedroomCounts].map((count) => (
-              <li key={count ?? "any"}>
-                <button
-                  type="button"
-                  aria-pressed={filters.bedrooms === count}
-                  {...liquidItem(filters.bedrooms === count)}
-                  onClick={() => onFiltersChange({ ...filters, bedrooms: count })}
-                  className={chipVariants({ selected: filters.bedrooms === count })}
-                >
-                  {count === undefined
-                    ? filterCopy.anyBedrooms
-                    : count === maxBedroomsFilter
-                      ? filterCopy.bedroomsOrMore(count)
-                      : formatBedrooms(count)}
-                </button>
-              </li>
-            ))}
-          </LiquidGroup>
-        </Section>
+        {hasHomes ? (
+          <Section title={copy.homesTitle}>
+            {/* Single-choice rows: the glass droplet marks the choice. */}
+            <LiquidGroup as="ul" aria-label={filterCopy.type} className="flex flex-wrap gap-2">
+              {[undefined, ...propertyTypes].map((type) => (
+                <li key={type ?? "any"}>
+                  <button
+                    type="button"
+                    aria-pressed={filters.type === type}
+                    {...liquidItem(filters.type === type)}
+                    onClick={() => onFiltersChange({ ...filters, type })}
+                    className={chipVariants({ selected: filters.type === type })}
+                  >
+                    {type ? messages.listings.types[type] : filterCopy.anyType}
+                  </button>
+                </li>
+              ))}
+            </LiquidGroup>
+            <LiquidGroup as="ul" aria-label={filterCopy.bedrooms} className="flex flex-wrap gap-2">
+              {[undefined, ...bedroomCounts].map((count) => (
+                <li key={count ?? "any"}>
+                  <button
+                    type="button"
+                    aria-pressed={filters.bedrooms === count}
+                    {...liquidItem(filters.bedrooms === count)}
+                    onClick={() => onFiltersChange({ ...filters, bedrooms: count })}
+                    className={chipVariants({ selected: filters.bedrooms === count })}
+                  >
+                    {count === undefined
+                      ? filterCopy.anyBedrooms
+                      : count === maxBedroomsFilter
+                        ? filterCopy.bedroomsOrMore(count)
+                        : formatBedrooms(count)}
+                  </button>
+                </li>
+              ))}
+            </LiquidGroup>
+          </Section>
+        ) : null}
 
         <Section title={copy.onMapTitle}>
           <div className="divide-y divide-border">

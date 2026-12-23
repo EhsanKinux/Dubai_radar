@@ -2,32 +2,43 @@
 
 import { Building2, MapPin, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
-import { GlassPlate } from "@/components/ui/glass";
-import { searchHref } from "@/features/listings/lib/search-params";
-import type { ListingPurpose } from "@/features/listings/types";
-import { messages } from "@/i18n";
-import { cn } from "@/lib/utils";
-
-import { findPlaces, type Place } from "../lib/places";
+import { useSuggestions } from "@/entities/catalogue/hooks/use-suggestions";
+import { searchHref } from "@/entities/listings/lib/search-params";
+import type { ListingPurpose } from "@/entities/listings/types";
+import { messages } from "@/shared/i18n";
+import type { LngLat } from "@/shared/lib/geo";
+import { cn } from "@/shared/lib/utils";
+import { GlassPlate } from "@/shared/ui/glass";
 
 const copy = messages.map.search;
 
+/** Something the search can take the map to. */
+export interface MapPlace {
+  id: string;
+  /** `area`, `building`, or the kind of place (`metro`, `mall`…). */
+  kind: string;
+  name: string;
+  /** Second line: the community, or the other name that matched. */
+  detail?: string;
+  location: LngLat;
+}
+
+const kinds: Record<string, string> = copy.kinds;
+
 /**
- * Geographic search: type an area, building or place and the map flies
- * there. An ARIA combobox: arrow keys move through the list, Enter picks,
+ * Geographic search: type an area, building or place, by any name it is known
+ * by (BE-034), and the map flies there. An ARIA combobox: arrow keys move through the list, Enter picks,
  * Esc closes. The last option hands the words to the homes search instead.
  */
 export function PlaceSearch({
-  places,
   purpose,
   onSelect,
   className,
 }: {
-  places: Place[];
   purpose: ListingPurpose;
-  onSelect: (place: Place) => void;
+  onSelect: (place: MapPlace) => void;
   className?: string;
 }) {
   const router = useRouter();
@@ -37,8 +48,11 @@ export function PlaceSearch({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  const results = useMemo(() => findPlaces(places, query), [places, query]);
   const trimmed = query.trim();
+  const { suggestions, settled } = useSuggestions(query, { places: true });
+  const results = suggestions.flatMap(({ id, kind, name, location, areaName, matchedName }): MapPlace[] =>
+    location ? [{ id, kind, name, location: [location[0], location[1]], detail: matchedName ?? areaName ?? undefined }] : [],
+  );
   // One extra option at the end: search homes for these words.
   const optionCount = trimmed ? results.length + 1 : 0;
   const expanded = open && optionCount > 0;
@@ -46,7 +60,7 @@ export function PlaceSearch({
   function choose(index: number) {
     if (index < results.length) {
       onSelect(results[index]);
-      setQuery(results[index].label);
+      setQuery(results[index].name);
     } else if (trimmed) {
       router.push(searchHref({ query: trimmed, purpose }));
     }
@@ -65,7 +79,9 @@ export function PlaceSearch({
     } else if (event.key === "Enter" && expanded) {
       event.preventDefault();
       choose(active);
-    } else if (event.key === "Escape") {
+    } else if (event.key === "Escape" && expanded) {
+      // Only the list: Esc would also close the sheet below it.
+      event.preventDefault();
       setOpen(false);
     }
   }
@@ -128,7 +144,7 @@ export function PlaceSearch({
       >
         {results.map((place, index) => (
           <li
-            key={place.id}
+            key={`${place.kind}:${place.id}`}
             id={optionId(index)}
             role="option"
             aria-selected={index === active}
@@ -145,14 +161,14 @@ export function PlaceSearch({
               <MapPin aria-hidden="true" className="size-5 shrink-0 text-signal" />
             )}
             <span className="min-w-0">
-              <span className="block truncate font-semibold text-foreground">{place.label}</span>
+              <span className="block truncate font-semibold text-foreground">{place.name}</span>
               <span className="block truncate text-sm text-muted-foreground">
-                {place.detail ? `${copy.kinds[place.kind]}, ${place.detail}` : copy.kinds[place.kind]}
+                {[kinds[place.kind], place.detail].filter(Boolean).join(", ")}
               </span>
             </span>
           </li>
         ))}
-        {trimmed && results.length === 0 ? (
+        {settled && results.length === 0 ? (
           <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">
             {copy.noPlaces}
           </li>

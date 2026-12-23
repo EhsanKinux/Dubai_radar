@@ -3,9 +3,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 
-import { routes } from "@/config/routes";
-import { storageKeys } from "@/config/storage-keys";
-import { writeStorage } from "@/lib/browser-storage";
+import { routes } from "@/shared/config/routes";
+import { storageKeys } from "@/shared/config/storage-keys";
+import { writeStorage } from "@/shared/lib/browser-storage";
 
 /** Long enough for one radar sweep to register, short enough not to nag. */
 const MIN_VISIBLE_MS = 1600;

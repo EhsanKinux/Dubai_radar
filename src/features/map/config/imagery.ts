@@ -1,5 +1,5 @@
 /**
- * Satellite imagery under the map and the 3D city (docs/DECISIONS.md, ADR-013).
+ * Satellite imagery under the map (docs/DECISIONS.md, ADR-013).
  *
  * - With `NEXT_PUBLIC_MAPTILER_KEY`: MapTiler Satellite. Licensed for
  *   commercial use on MapTiler's plans; restrict the key to our domains.
@@ -15,10 +15,8 @@ export interface ImageryConfig {
   tileUrl: string;
   tileSize: 256 | 512;
   maxZoom: number;
-  /** HTML for the 2D map's attribution control. */
+  /** HTML for the map's attribution control. */
   attributionHtml: string;
-  /** Plain text for the 3D city's credits. */
-  attributionText: string;
   developmentOnly: boolean;
 }
 
@@ -30,7 +28,6 @@ export const imagery: ImageryConfig = maptilerKey
       maxZoom: 20,
       attributionHtml:
         '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">© MapTiler</a>',
-      attributionText: "Imagery © MapTiler",
       developmentOnly: false,
     }
   : {
@@ -40,6 +37,5 @@ export const imagery: ImageryConfig = maptilerKey
       tileSize: 256,
       maxZoom: 19,
       attributionHtml: "Imagery © Esri, Maxar, Earthstar Geographics",
-      attributionText: "Imagery © Esri, Maxar, Earthstar Geographics",
       developmentOnly: true,
     };

@@ -3,19 +3,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
-import { Button } from "@/components/ui/button";
-import { Field, fieldDescriptionId } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { messages } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { useAuthSubmit } from "@/entities/session/hooks/use-auth-submit";
+import { signUpSchema, type SignUpValues } from "@/entities/session/schemas";
+import { messages } from "@/shared/i18n";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Field, fieldDescriptionId } from "@/shared/ui/field";
+import { FormError } from "@/shared/ui/form-error";
+import { Input } from "@/shared/ui/input";
+import { PasswordField } from "@/shared/ui/password-field";
 
 import { signUpAction } from "../actions";
-import { useAuthSubmit } from "../hooks/use-auth-submit";
-import { signUpSchema, type SignUpValues } from "../schemas";
 import { AuthDivider } from "./auth-divider";
-import { FormError } from "./form-error";
 import { GoogleButton } from "./google-button";
-import { PasswordField } from "./password-field";
 
 const copy = messages.auth;
 
@@ -24,12 +24,22 @@ export function SignUpForm({ className }: { className?: string }) {
     register,
     handleSubmit,
     setError,
+    trigger,
+    getValues,
+    setFocus,
     formState: { errors },
   } = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { fullName: "", email: "", password: "" },
+    defaultValues: { fullName: "", email: "", phone: "", password: "" },
   });
   const { submit, isPending, formError } = useAuthSubmit(signUpAction, setError);
+
+  /** Google needs the phone first: every account has one (ADR-017). */
+  async function phoneForGoogle(): Promise<string | null> {
+    if (await trigger("phone")) return getValues("phone");
+    setFocus("phone");
+    return null;
+  }
 
   return (
     <div className={cn("grid gap-6", className)}>
@@ -62,6 +72,24 @@ export function SignUpForm({ className }: { className?: string }) {
         </Field>
 
         <Field
+          id="sign-up-phone"
+          label={copy.fields.phone}
+          hint={copy.fields.phoneHint}
+          error={errors.phone?.message}
+        >
+          <Input
+            id="sign-up-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            dir="ltr"
+            aria-invalid={errors.phone ? true : undefined}
+            aria-describedby={fieldDescriptionId("sign-up-phone")}
+            {...register("phone")}
+          />
+        </Field>
+
+        <Field
           id="sign-up-password"
           label={copy.fields.password}
           hint={copy.fields.passwordHint}
@@ -84,7 +112,7 @@ export function SignUpForm({ className }: { className?: string }) {
       </form>
 
       <AuthDivider />
-      <GoogleButton />
+      <GoogleButton from="sign-up" requirePhone={phoneForGoogle} />
     </div>
   );
 }

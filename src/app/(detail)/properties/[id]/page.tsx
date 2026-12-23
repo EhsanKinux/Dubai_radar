@@ -4,29 +4,26 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { BackButton } from "@/components/layout/back-button";
-import { Button } from "@/components/ui/button";
-import { GlassPlate } from "@/components/ui/glass";
-import { routes } from "@/config/routes";
-import { PropertyFacts } from "@/features/listings/components/property-card";
-import { ListingPhoto } from "@/features/listings/components/listing-photo";
-import { RecordView } from "@/features/listings/components/recently-viewed";
-import { SaveButton } from "@/features/listings/components/save-button";
-import { formatFacing, formatPrice } from "@/features/listings/lib/format";
-import { mapHref } from "@/features/listings/lib/search-params";
-import { photoUrl } from "@/features/listings/lib/photo-url";
-import { listingsService } from "@/features/listings/services";
-import { messages } from "@/i18n";
+import { ListingPhoto } from "@/entities/listings/components/listing-photo";
+import { PropertyFacts } from "@/entities/listings/components/property-card";
+import { RecordView } from "@/entities/listings/components/recently-viewed";
+import { formatFacing, formatPrice } from "@/entities/listings/lib/format";
+import { photoUrl } from "@/entities/listings/lib/photo-url";
+import { savedProperty } from "@/entities/listings/lib/saved-property";
+import { mapHref } from "@/entities/listings/lib/search-params";
+import { listingsService } from "@/entities/listings/services";
+import { SaveButton } from "@/entities/saved/components/save-button";
+import { AuthGate } from "@/features/auth/components/auth-gate";
+import { routes } from "@/shared/config/routes";
+import { messages } from "@/shared/i18n";
+import { BackButton } from "@/shared/layout/back-button";
+import { Button } from "@/shared/ui/button";
+import { ShareButton } from "@/shared/ui/share-button";
+import { GlassPlate } from "@/shared/ui/glass";
 
 const copy = messages.property;
 
 type Params = Promise<{ id: string }>;
-
-/** Every home in the catalogue is prerendered: these pages are what search engines index. */
-export async function generateStaticParams() {
-  const ids = await listingsService.getPropertyIds();
-  return ids.map((id) => ({ id }));
-}
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
@@ -41,18 +38,28 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 /**
- * A home. The frame is a static shell and the home itself streams into it, so
- * opening one from a list is instant: the placeholder shows at once and the
- * content replaces it. Homes in the catalogue are prerendered in full.
+ * A home for sale or rent: a live ad. None exist until agency feeds and paid
+ * listings arrive (backend BE-022), so today every id is "not found";
+ * buildings have their own pages. The frame is a static shell and the home
+ * streams into it.
  */
 export default function PropertyPage({ params }: { params: Params }) {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-3xl pb-safe">
+      {/* Members only: anyone without a live session goes to sign-in and back. */}
+      <Suspense fallback={null}>
+        <PropertyGate params={params} />
+      </Suspense>
       <Suspense fallback={<PropertySkeleton />}>
         <PropertyContent params={params} />
       </Suspense>
     </div>
   );
+}
+
+async function PropertyGate({ params }: { params: Params }) {
+  const { id } = await params;
+  return <AuthGate returnTo={routes.property(id)} />;
 }
 
 async function PropertyContent({ params }: { params: Params }) {
@@ -81,7 +88,17 @@ async function PropertyContent({ params }: { params: Params }) {
               className="ms-0 rounded-full text-brand-ivory text-on-photo hover:bg-brand-night/40"
             />
           </div>
-          <SaveButton property={property} />
+          <div className="flex gap-2">
+            <div className="relative isolate rounded-full">
+              <GlassPlate material="photo" />
+              <ShareButton
+                title={property.title}
+                path={routes.property(property.id)}
+                className="text-brand-ivory text-on-photo hover:bg-brand-night/40"
+              />
+            </div>
+            <SaveButton look="photo" item={savedProperty(property)} />
+          </div>
         </div>
       </div>
 
@@ -176,7 +193,6 @@ async function PropertyContent({ params }: { params: Params }) {
           </section>
         ) : null}
 
-        <p className="text-sm text-pretty text-muted-foreground">{copy.sampleNote}</p>
       </main>
     </>
   );

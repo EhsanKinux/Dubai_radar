@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 
-import { parseSearchFiltersFrom } from "@/features/listings/lib/search-params";
-import { listingsService } from "@/features/listings/services";
+import { parseSearchFiltersFrom } from "@/entities/listings/lib/search-params";
+import { listingsService } from "@/entities/listings/services";
 
 /** Enough for a cluster or a building's list; more than this is a search. */
 const MAX_IDS = 50;

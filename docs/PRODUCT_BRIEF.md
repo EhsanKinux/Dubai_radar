@@ -1,8 +1,11 @@
 # Dubai Radar — Product Brief
 
 > Source of truth for what we are building and with which technologies.
-> Captured from the founder's master prompt on 2026-11-09. Update this file when
-> the product direction changes; record _why_ in `docs/DECISIONS.md`.
+> Written down with the founder on 2026-11-09. Update this file when the product
+> direction changes; record _why_ in `docs/DECISIONS.md`.
+>
+> It describes the goal, not only what exists. What works today is in the
+> [README](../README.md), and how in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## 1. Engineering stance
 
@@ -29,7 +32,7 @@ It combines:
 
 - A modern real-estate marketplace.
 - Google Maps-style geographic exploration.
-- Google Earth-style 3D city visualisation.
+- One 3D map of the city, with a 3D page for each building.
 - Interactive architectural building models.
 - Virtual apartment tours.
 - Real-estate investment intelligence.
@@ -91,22 +94,15 @@ Performance rules:
 - **Never** render thousands of independent DOM markers.
 - Prefer vector layers, GPU rendering, clustering and vector tiles.
 
-### C. Realistic 3D Dubai city experience
+### C. The city in 3D
 
-Engine: **CesiumJS** — immersive, city-scale, Google Earth-style.
+_Changed by the founder on 2026-12-21 (ADR-024): no separate 3D city. It was a
+second map (CesiumJS)._
 
-Features: 3D city navigation, photogrammetry where licensed data is available,
-3D Tiles streaming, geographic camera positioning, building identification and
-selection, property overlays, community visualisation, camera transitions
-between locations, nearby buildings and geographic context.
-
-Data rules:
-
-- **Do not assume** realistic 3D Dubai datasets are freely available.
-- Investigate sources, commercial licensing, coverage, quality and hosting cost
-  before committing to a provider.
-- The system must support **both** third-party 3D datasets **and** our own
-  hosted 3D Tiles.
+The one map (section B) is in 3D: solid buildings in daylight, sky at the
+horizon, a low camera. A tap on a building opens its information, and from
+there its own 3D page (section D). Whole districts can have a detailed page of
+their own, as Creek Harbour does (ADR-023).
 
 ### D. Detailed individual building visualisation
 
@@ -175,16 +171,15 @@ Rendering rules:
 
 ### Mapping and 3D
 
-| Technology         | Role                                |
-| ------------------ | ----------------------------------- |
-| MapLibre GL JS     | Primary map                         |
-| CesiumJS           | Realistic city visualisation        |
-| Three.js           | Custom 3D rendering                 |
-| React Three Fiber  | React-based 3D scenes               |
-| Drei               | Three.js helpers                    |
-| deck.gl            | Advanced geographic visualisation   |
-| glTF / GLB         | Building and apartment models       |
-| 3D Tiles           | City-scale 3D datasets              |
+| Technology         | Role                                | Today (2026-12-23) |
+| ------------------ | ----------------------------------- | ------------------ |
+| MapLibre GL JS     | Primary map                         | In use |
+| Three.js           | Custom 3D rendering                 | In use |
+| React Three Fiber  | React-based 3D scenes               | In use |
+| Drei               | Three.js helpers                    | Not in use: its light comes from another company's server (ADR-022) |
+| deck.gl            | Advanced geographic visualisation   | Not needed so far: MapLibre draws prices and views itself (ADR-025) |
+| glTF / GLB         | Building and apartment models       | No models yet: shapes are made in code from recorded data (ADR-022, ADR-023) |
+| 3D Tiles           | City-scale 3D datasets              | Not in use since the separate 3D city was removed (ADR-024) |
 
 ### PWA
 
@@ -195,20 +190,34 @@ Rendering rules:
 Offline access is supported for:
 
 - Previously viewed properties
-- Saved properties
+- Saved buildings and homes
 - Cached building information
 - Selected images
 - Previously downloaded 3D models
 - Downloaded regional geographic data
 
+Today that is the saved list, the tabs and other pages that were loaded before
+([what works and what does not](./ARCHITECTURE.md#installed-and-offline)).
+
 Do **not** try to make the whole application work offline. Contacting agents,
 booking appointments and live property availability require connectivity.
 
+Decided with the founder on 2026-12-23:
+
+- **Installing** is suggested after real use, not on the first visit: when
+  someone has saved something or comes back on another day (ADR-031).
+- **Movement:** pages slide as in a phone's own apps, tabs change with a short
+  fade (ADR-032).
+- **Notifications** come later, as a phase of their own.
+
 ### Backend
 
-Not started. The frontend comes first; the backend will be designed later. Until
-then the frontend talks to typed service interfaces backed by mock adapters, so
-swapping in the real (Orval-generated) client does not touch UI code.
+Rust (Axum, Tokio, PostgreSQL + PostGIS, SQLx, Redis), in its own repository
+`dubai_radar_backend`, chosen by the founder on 2026-12-19 (ADR-017). It is
+built in approved phases (foundation, auth, profiles, catalogue, search, map,
+saved homes, plans, ingestion, operations); each ends with frontend
+integration and a stop for approval. Phases 0 to 6 are done, and no mock data
+is left. The app's server talks to it through a client that Orval generates.
 
 ## 5. Monetisation
 
@@ -226,27 +235,47 @@ Added by the founder on 2026-11-10.
 ## 6. App structure
 
 Decided with the founder on 2026-11-10: five tabs, **Home, Search, Map, Saved,
-Profile**, with Map as the raised centre tab. Home shows the search bar with a
-Buy / Rent switch, featured homes, neighbourhoods, recently viewed homes and
-off-plan projects.
+Profile**, with Map as the raised centre tab.
+
+Home shows Dubai's skyline in the light of the hour with the search field over
+it, the buildings one opened last, places to explore in 3D, the communities on a
+map of prices, buildings as small drawings, the biggest registered sales and the
+sources (ADR-020, 2026-12-20; ADR-035, 2026-12-23). The first idea, with a
+Buy / Rent switch, featured homes, recently viewed homes and off-plan projects,
+needs homes for sale or rent, which come with agencies' feeds.
 
 ## 7. Delivery order
 
-1. PWA structure. _Done._
+How the app grew. The phases that count now, and where we are, stand in the
+[README](../README.md).
+
+1. PWA structure. _Done; installing, page movement and the rest of the native
+   feel from 2026-12-23 (ADR-031 to ADR-033)._
 2. Folder structure; pages and features added step by step. _Done._
-3. Splash screen and entering (onboarding) pages. _Done._
-4. Sign-in and sign-up pages. _Done (mock auth)._
-5. App shell with tabs, home, search, saved, profile, plans. _Done (sample data)._
-6. The live map (MapLibre) and the 3D city (CesiumJS, keyless OpenStreetMap
-   buildings, providers pluggable). _Done 2026-11-13 (sample data)._
+3. Splash screen and entering (onboarding) pages. _Done; one camera flight over
+   the real Dubai, from the city to a tower to a home, from 2026-12-23
+   (ADR-034)._
+4. Sign-in and sign-up pages. _Done; real accounts from 2026-12-19 (backend
+   Phase 1): email, password and a UAE mobile number, Google, email
+   confirmation, password reset. Saved, Profile, property pages and Plus need
+   an account (ADR-018). Profile editing (name, mobile), email and password
+   changes, devices, data download, account deletion and a confirmed
+   sign-out from 2026-12-19 (ADR-019)._
+5. App shell with tabs, home, search, saved, profile, plans. _Done; saved
+   buildings and homes are in the account, the same on every device, from
+   2026-12-21 (ADR-026); Home with the city first from 2026-12-23 (ADR-035)._
+6. The live map (MapLibre). _Done 2026-11-13; one map in 3D, without the
+   separate 3D city, from 2026-12-21 (ADR-024); registered prices and views on
+   the map from 2026-12-21 (ADR-025)._
 7. Light-only map on satellite imagery, start at Downtown, listed apartments
    on their buildings with the direction each faces. _Done 2026-11-19 (sample
    data)._
 8. View obstruction check and a "see the view" camera; then the building
    viewer (Three.js / React Three Fiber): floors, units, exploded view.
-   _Next; needs unit data._
+   _Views per side, the window camera and the viewer with floors done
+   2026-12-21 (ADR-021, ADR-022), and Creek Harbour as a whole district
+   (ADR-023). Units still need unit data._
 9. Remaining features, one at a time.
 
-Open decisions for the founder: which 3D data provider to license
-(ADR-012), payment route (ADR-009), MapTiler plan and key for production
-imagery (ADR-013).
+Open decisions for the founder: payment route (ADR-009), MapTiler plan and key
+for production imagery (ADR-013), hosting, and an email provider (backend Phase 9).

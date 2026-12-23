@@ -1,10 +1,10 @@
-import type { Building, Property } from "@/features/listings/types";
-import { localProjection, ringCentroid, type LngLat, type Ring } from "@/lib/geo";
+import type { Building } from "@/entities/catalogue/types";
+import type { Property } from "@/entities/listings/types";
+import { localProjection, ringCentroid, type LngLat, type Ring } from "@/shared/lib/geo";
 
 /**
  * Where a listed apartment sits on its building, and what it looks at
- * (docs/DECISIONS.md, ADR-014). Pure geometry, shared by the 2D map and the
- * 3D city so both draw the same thing.
+ * (docs/DECISIONS.md, ADR-014). Pure geometry; the map only draws it.
  *
  * The facade point is where a ray from the footprint's centre, in the
  * direction the unit faces, leaves the footprint. Its height is the unit's
@@ -26,6 +26,8 @@ export interface UnitPlacement {
   cone: Ring;
   /** How far the cone reaches, in metres. */
   coneLength: number;
+  /** `#rrggbb` of what it sees, for a building side; apartments use the map's teal. */
+  color?: string;
 }
 
 /** Half the cone's opening: a typical window wall sees about 60° clearly. */
@@ -58,11 +60,14 @@ function exitDistance(ring: Point[], direction: Point): number {
 }
 
 export function placeUnit(building: Building, property: Property): UnitPlacement | null {
+  const { footprint, floors: recordedFloors, heightMetres } = building;
+  // Apartments are placed on real walls only: no outline, floors or height, no placement.
   if (property.floor === undefined || property.facing === undefined) return null;
+  if (!footprint || !recordedFloors || !heightMetres) return null;
 
-  const origin = ringCentroid(building.footprint);
+  const origin = ringCentroid(footprint);
   const projection = localProjection(origin);
-  const ring = building.footprint.map(projection.toMetres);
+  const ring = footprint.map(projection.toMetres);
 
   const radians = (property.facing * Math.PI) / 180;
   const direction: Point = [Math.sin(radians), Math.cos(radians)];
@@ -70,8 +75,8 @@ export function placeUnit(building: Building, property: Property): UnitPlacement
   const at = toWall + FACADE_OFFSET_METRES;
   const facadeMetres: Point = [direction[0] * at, direction[1] * at];
 
-  const floors = Math.max(1, building.floors);
-  const storey = building.heightMetres / floors;
+  const floors = Math.max(1, recordedFloors);
+  const storey = heightMetres / floors;
   const floor = Math.min(Math.max(property.floor, 0), floors - 1);
   const floorBase = floor * storey;
 

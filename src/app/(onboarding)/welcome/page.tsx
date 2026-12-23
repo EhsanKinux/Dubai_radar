@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
-import { messages } from "@/i18n";
+import { messages } from "@/shared/i18n";
 
 export const metadata: Metadata = {
   title: messages.onboarding.progressLabel,

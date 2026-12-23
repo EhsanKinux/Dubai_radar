@@ -1,0 +1,31 @@
+Copyright (c) 2026 Dubai Radar. All rights reserved.
+
+This repository, with its source code, documentation, designs, pictures and 3D
+models (the "Software"), belongs to Dubai Radar.
+
+No licence is given. Without prior written permission from Dubai Radar, nobody
+may use, copy, change, merge, publish, distribute, sublicense or sell the
+Software, or any part of it, or make other works from it. Being able to read the
+Software, here or anywhere else, gives no such permission.
+
+Parts made by others stay under their own terms:
+
+- Open-source libraries keep the licences that their authors chose.
+- src/shared/glassyui/ is Glassy UI, under the MIT licence in that folder.
+- The fonts Manrope and Instrument Serif are under the SIL Open Font License 1.1.
+- Map data comes from OpenStreetMap contributors, under the Open Database
+  License (ODbL) 1.0. This includes src/features/district3d/data/creek-harbour.json.
+- Satellite imagery in docs/images/ belongs to Esri, Maxar and Earthstar
+  Geographics.
+- Other data comes from the Dubai Land Department and from Wikidata (CC0 1.0).
+- Names and trademarks belong to their owners.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL DUBAI RADAR BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR ITS USE.
+
+To ask for permission, contact the owner of this repository on GitHub:
+https://github.com/EhsanKinux

@@ -1,12 +1,6 @@
 /**
- * Copies the files the map libraries load at runtime from their own URLs into
- * `public/vendor/` (docs/DECISIONS.md, ADR-011 and ADR-012):
- *
- * - MapLibre's web worker, which the code-split library can't locate itself;
- * - CesiumJS's prebuilt bundle, workers and assets. Cesium is loaded as a
- *   script on demand instead of going through the app bundler: it is several
- *   megabytes, only the 3D city needs it, and its workers and assets must sit
- *   at a known base URL anyway.
+ * Copies MapLibre's web worker into `public/vendor/` (docs/DECISIONS.md,
+ * ADR-011): the code-split library can't locate it itself.
  *
  * Folders are versioned (`maplibre-6.18.0`), so a library update never runs
  * against files cached from the previous one. Runs before `dev` and `build`;
@@ -25,7 +19,6 @@ async function versionOf(pkg) {
 
 async function main() {
   const maplibreVersion = await versionOf("maplibre-gl");
-  const cesiumVersion = await versionOf("cesium");
 
   await rm(vendorDir, { recursive: true, force: true });
 
@@ -36,13 +29,7 @@ async function main() {
     path.join(maplibreDir, "maplibre-gl-worker.mjs"),
   );
 
-  const cesiumSource = path.join(root, "node_modules", "cesium", "Build", "Cesium");
-  const cesiumDir = path.join(vendorDir, `cesium-${cesiumVersion}`);
-  for (const entry of ["Cesium.js", "Workers", "Assets", "ThirdParty", "Widgets"]) {
-    await cp(path.join(cesiumSource, entry), path.join(cesiumDir, entry), { recursive: true });
-  }
-
-  console.log(`Vendor files ready: maplibre ${maplibreVersion}, cesium ${cesiumVersion}`);
+  console.log(`Vendor files ready: maplibre ${maplibreVersion}`);
 }
 
 main().catch((error) => {

@@ -43,5 +43,24 @@ next-env.d.ts
 
 # copied from node_modules by scripts/copy-vendor.mjs
 /public/vendor/
-.claude
-.AGENTS.md
+
+# what the pictures are drawn from, made by `npm run pictures:data`
+/scripts/pictures/.data/
+
+# Working notes and the settings of personal tools: they stay on this computer
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.claude/
+.codex/
+.cursor/
+.cursorrules
+.gemini/
+.windsurf/
+.windsurfrules
+.aider*
+.mcp.json
+.github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
